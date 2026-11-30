@@ -17,7 +17,7 @@ DATA = os.path.join(CC, 'quizzes', 'lesson-next')
 OUT = os.path.join(ROOT, 'teach')
 SITE = 'https://aistudymethod.com'
 V = '20261008b'
-CSS_V = '20261130'   # teach.css only (bumping V would touch every revise/ page)
+CSS_V = '20261130b'   # teach.css only (bumping V would touch every revise/ page)
 
 def load_js_object(path, name):
     s = open(path, encoding='utf8').read()
@@ -239,8 +239,10 @@ def main():
             short = name.replace('Electricity and Magnetism', 'E&M')
             title = f'Free {short} Lessons to Assign: Unit Review'
             if len(title) > 60: title = f'Free {short} Lessons to Assign'
+        has_slides = any(lesson_stem(k, r) in SLIDES for r in rows)
         desc = (f'Free {name} teaching resources: {n} interactive lesson{"s" if n != 1 else ""}'
                 + (f' in {doc} order' if main_rows else '')
+                + (', plus PowerPoint class slides' if has_slides else '')
                 + ', to set as class work, homework or cover. Assign through Teams, Google Classroom, a link or a QR code. No student login needed.')
         if d['l'] == 'ap':
             desc = next(x for x in [
@@ -435,17 +437,31 @@ def write_slides_page(k, d, r, name):
     n = len(ms)
     lesson = f'/classcraft/adventures/{stem}-mini-lesson.html'
     canon = f'{SITE}/teach/slides/{stem}.html'
-    title = f'{topic} class slides: {name} PowerPoint lessons'
-    if len(title) > 65: title = f'{topic}: {name} class slides'
-    desc = (f'Free {name} {topic} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} '
-            'with hook videos, worked examples, practice, an exam question and homework.')
-    if len(desc) > 160: desc = f'Free {name} {topic} PowerPoint lessons: {n} ready-to-teach 60-minute lessons with hook videos, practice and homework.'
+    ref = info.get('ref', '')                         # "Topic 4.1", "Section 3", "P1", "" (CCEA)
+    short_ref = ref.replace('Topic ', '') if d['b'] == 'aqa' else ref   # AQA topics read as "4.1"
+    code = ((SPECS.get(k) or {}).get('specCode') or '').split(' (')[0]
+    doc_word = 'syllabus' if 'cambridge' in k else 'specification'
+    spec_name = f'{name}{" (" + code + ")" if code else ""} {doc_word}'
+    lead = f'{name} {short_ref} {topic}'.replace('  ', ' ')
+    sname = name.replace('International GCSE', 'IGCSE').replace('Eduqas/WJEC', 'Eduqas')   # titles only
+    slead = f'{sname} {short_ref} {topic}'.replace('  ', ' ')
+    title = next((t for t in [f'{lead}: free PowerPoint lessons', f'{lead}: PowerPoint lessons',
+                              f'{slead}: PowerPoint lessons', f'{slead} PowerPoint lessons',
+                              f'{sname} {topic}: PowerPoint lessons', f'{sname} {topic} PowerPoint lessons'] if len(t) <= 60),
+                 f'{sname} {topic} PowerPoint lessons')
+    desc = next((x for x in [
+        f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with hook videos, worked examples, practice, exam questions and homework.',
+        f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with hook videos, practice, exam questions and homework.',
+        f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with videos and homework.'] if len(x) <= 160),
+        f'Free {lead} PowerPoint lessons: {n} ready-to-teach lessons.')
+    covers = (f'Covers {e(ref)} ({e(topic)}) of the {e(spec_name)}' if ref else f'Covers the {e(topic)} topic of the {e(spec_name)}')
     url = lambda m: f'{SLIDES_CDN}/{info["dir"]}/{stem}/mission{m["n"]}.pptx'
     items = ''
     for m in ms:
         obj = ''.join(f'<li>{e(o)}</li>' for o in m.get('obj', []))
         items += (f'<li class="tc-item cs-item"><span class="tc-n">{m["n"]}</span><div class="tc-main">'
                   f'<span class="tc-title">Mission {m["n"]}: {e(m["q"])}</span>'
+                  + (f'<div class="cs-spec">{"Syllabus" if "cambridge" in k else "Spec"}: {e(code + " " if code else "")}{e(m["spec"])}</div>' if m.get('spec') else '')
                   + (f'<ul class="cs-obj">{obj}</ul>' if obj else '')
                   + f'<div class="tc-has"><span class="tc-tag">60 min</span><span class="tc-tag">{m["slides"]} slides</span>'
                   f'<span class="tc-tag">PowerPoint · {m["bytes"] / 1e6:.1f} MB</span></div></div>'
@@ -463,16 +479,17 @@ def write_slides_page(k, d, r, name):
                   '@type': 'LearningResource', 'name': f'{name} {topic}, Mission {m["n"]}: {m["q"]}', 'url': url(m),
                   'learningResourceType': 'Presentation', 'encodingFormat': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
                   'timeRequired': 'PT60M', 'educationalLevel': LEVEL_SHORT[d['l']], 'isAccessibleForFree': True,
-                  'teaches': m.get('obj', [])}} for i, m in enumerate(ms)]}}
+                  'teaches': m.get('obj', []),
+                  **({'educationalAlignment': {'@type': 'AlignmentObject', 'alignmentType': 'teaches',
+                                               'educationalFramework': spec_name, 'targetName': m['spec']}} if m.get('spec') else {})}}
+              for i, m in enumerate(ms)]}}
     extra = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False) + '</script>\n'
-    code = ((SPECS.get(k) or {}).get('specCode') or '').split(' (')[0]
-    spec_name = f'{name}{" (" + code + ")" if code else ""} {"syllabus" if "cambridge" in k else "specification"}'
     page = head(title, desc, canon, extra) + f'''<body data-course="{k}">{NAV}
 <div class="page-hero">
  <div class="page-hero-inner">
   <div class="tc-crumb"><a href="/teachers.html">For teachers</a> · <a href="/teach/{k}.html">{e(name)}</a> · Class slides</div>
-  <h1>{e(name)}: {e(topic)} class slides</h1>
-  <p>{n} free PowerPoint lesson{"s" if n != 1 else ""}, one for each mission of the <a href="{e(lesson)}" style="color:var(--accent)">online {e(topic)} lesson</a>. Each one is a complete 60-minute lesson that builds click by click: a retrieval starter, the mission\'s hook video, worked examples, a hinge question, practice at three levels, an exam question and homework. Download, edit and teach.</p>
+  <h1>{e(lead)}: class slides</h1>
+  <p>{n} free PowerPoint lesson{"s" if n != 1 else ""}, one for each mission of the <a href="{e(lesson)}" style="color:var(--accent)">online {e(topic)} lesson</a>. Each one is a complete 60-minute lesson that builds click by click: a retrieval starter, the mission\'s hook video, worked examples, a hinge question, practice at three levels, an exam question and homework. Download, edit and teach. {covers}, in the same order as the online lesson.</p>
   <div class="tc-act" style="justify-content:flex-start;margin-top:14px"><a class="tc-btn" href="{e(lesson)}">Online lesson</a><button type="button" class="tc-btn" data-assign="{e(r[0])}">Assign the online lesson</button></div>
  </div>
 </div>
