@@ -17,7 +17,7 @@ DATA = os.path.join(CC, 'quizzes', 'lesson-next')
 OUT = os.path.join(ROOT, 'teach')
 SITE = 'https://aistudymethod.com'
 V = '20261008b'
-CSS_V = '20261130b'   # teach.css only (bumping V would touch every revise/ page)
+CSS_V = '20261130c'   # teach.css only (bumping V would touch every revise/ page)
 
 def load_js_object(path, name):
     s = open(path, encoding='utf8').read()
@@ -432,6 +432,7 @@ def write_slides_page(k, d, r, name):
     """teach/slides/<lesson stem>.html: one download per mission deck, for one lesson."""
     stem = lesson_stem(k, r)
     info = SLIDES[stem]
+    up = info.get('unit_plan')
     topic = r[1]
     ms = info['missions']
     n = len(ms)
@@ -449,11 +450,27 @@ def write_slides_page(k, d, r, name):
                               f'{slead}: PowerPoint lessons', f'{slead} PowerPoint lessons',
                               f'{sname} {topic}: PowerPoint lessons', f'{sname} {topic} PowerPoint lessons'] if len(t) <= 60),
                  f'{sname} {topic} PowerPoint lessons')
-    desc = next((x for x in [
+    desc = next((x for x in ([f'Free {lead} PowerPoint lessons and unit plan: {n} ready-to-teach 60-minute lessons, practicals and a technician requisition list.', f'Free {lead} PowerPoint lessons and unit plan: {n} ready-to-teach lessons with practicals.'] if up else []) + [
         f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with hook videos, worked examples, practice, exam questions and homework.',
         f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with hook videos, practice, exam questions and homework.',
         f'Free {lead} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} with videos and homework.'] if len(x) <= 160),
         f'Free {lead} PowerPoint lessons: {n} ready-to-teach lessons.')
+    unit_html = ''
+    if up:
+        up_url = f'{SLIDES_CDN}/{info["dir"]}/unit-plans/{up["file"]}'
+        prac = up.get('practicals') or []
+        seq = ''.join(
+            f'<li><span class="cs-ln">Lesson {n}</span> {e(q)}'
+            + ('' if kind == 'mission' else f' <span class="tc-tag{" s" if kind == "practical" else ""}">{"Practical" if kind == "practical" else "Assessment"}</span>')
+            + '</li>' for n, q, kind in up['seq'])
+        unit_html = (f'<h2 class="tc-h2">Unit plan</h2><div class="cs-unit"><div><p>An editable Word unit plan for the whole topic: '
+                     f'{len(up["seq"])} lessons of 60 minutes in teaching order, '
+                     + (f'with the {e(up.get("prac_word", "required practicals"))} placed after the lessons that teach them ({e("; ".join(prac))}), ' if prac else 'with suggested practicals and demonstrations, ')
+                     + 'prior knowledge, key vocabulary, equations, common misconceptions, assessment points, support and stretch ideas, '
+                     'and a practical requisition list for your technician.</p>'
+                     f'<ol class="cs-seq">{seq}</ol></div>'
+                     f'<div class="tc-act"><a class="tc-btn tc-pri" href="{e(up_url)}" data-dl="{e(stem)}/unit-plan" download>Download unit plan</a>'
+                     f'<span class="cs-size">Word · {max(1, round(up["bytes"] / 1000))} KB</span></div></div>')
     covers = (f'Covers {e(ref)} ({e(topic)}) of the {e(spec_name)}' if ref else f'Covers the {e(topic)} topic of the {e(spec_name)}')
     url = lambda m: f'{SLIDES_CDN}/{info["dir"]}/{stem}/mission{m["n"]}.pptx'
     items = ''
@@ -497,6 +514,7 @@ def write_slides_page(k, d, r, name):
  <div class="tc-wrap">
  <h2 class="tc-h2">Download the lessons</h2>
  <ol class="tc-list">{items}</ol>
+ {unit_html}
  <h2 class="tc-h2">What\'s in each lesson</h2>
  <ul class="tc-uses">
   <li><b>Do now:</b> three questions on the last mission (the homework check) and two on earlier topics, with answers on the next slide.</li>
