@@ -11,7 +11,7 @@ of 9+ receives exactly 8 inbound links. Smaller groups link to all siblings.
 Idempotent: the block sits between REL-START / REL-END markers and is replaced
 on re-run. Run again after adding or retiring lessons, then rebuild the sitemap.
 """
-import re, sys, os, html
+import re, sys, os, html, json
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHECK = "--check" in sys.argv
 START, END = "<!-- REL-START -->", "<!-- REL-END -->"
@@ -44,6 +44,15 @@ for key, fs in groups.items():
 
 TEACH = sorted((f[:-5] for f in os.listdir("teach") if f.endswith(".html") and f != "session.html"), key=len, reverse=True) if os.path.isdir("teach") else []
 
+try: SLIDES = json.load(open("classcraft/_data/class-slides.json", encoding="utf-8"))   # lesson stem -> class slides (PowerPoint decks)
+except (OSError, ValueError): SLIDES = {}
+
+def slides_link(f):
+    stem = os.path.basename(f)[:-len("-mini-lesson.html")] if f.endswith("-mini-lesson.html") else None
+    if stem not in SLIDES: return ""
+    return (f'<p style="margin:6px 0 0"><a href="../../teach/slides/{stem}.html" style="font-weight:700">'
+            f'Teachers: free class slides (PowerPoint) for this lesson →</a></p>')
+
 def teach_key(f):
     b = os.path.basename(f)
     return next((k for k in TEACH if b.startswith(k + "-")), None)
@@ -69,6 +78,7 @@ for f, info in pages.items():
              f'<p style="margin:0 0 6px;color:var(--soft)"><b>More {label} mini-lessons</b></p>'
              f'<ul style="margin:0;padding-left:1.2em;columns:2;column-gap:1.5em">{items}</ul>'
              + (f'<p style="margin:10px 0 0"><a href="../../teach/{teach_key(f)}.html" style="font-weight:700">Teaching {label}? Set these lessons for your class →</a></p>' if teach_key(f) else '')
+             + slides_link(f)
              + f'</nav>\n      {END}')
     s = open(f, encoding="utf-8").read()
     if START in s:

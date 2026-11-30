@@ -17,6 +17,7 @@ DATA = os.path.join(CC, 'quizzes', 'lesson-next')
 OUT = os.path.join(ROOT, 'teach')
 SITE = 'https://aistudymethod.com'
 V = '20261008b'
+CSS_V = '20261130'   # teach.css only (bumping V would touch every revise/ page)
 
 def load_js_object(path, name):
     s = open(path, encoding='utf8').read()
@@ -26,6 +27,12 @@ def load_js_object(path, name):
 BOARD_TOPICS = load_js_object(os.path.join(CC, 'topic-slugs.js'), 'window.BOARD_TOPICS')
 SPECS = {e['key']: e for e in json.load(open(os.path.join(CC, 'specs-manifest.json'), encoding='utf8'))}
 e = lambda s: html.escape(str(s), quote=True)
+
+# Class slides (teacher PowerPoint decks, one per mission), hosted on Bunny.
+# classcraft/_data/class-slides.json: lesson stem -> {topic, spec, dir, missions: [{n, q, obj, slides, bytes}]}
+SLIDES_CDN = 'https://aistudymethodpullzone.b-cdn.net/class-slides'
+try: SLIDES = json.load(open(os.path.join(CC, '_data', 'class-slides.json'), encoding='utf8'))
+except (OSError, ValueError): SLIDES = {}
 
 LEVELS = [('ks3', 'Key Stage 3'), ('gcse', 'GCSE and IGCSE'), ('a-level', 'A-Level'), ('ibdp', 'IB Diploma'), ('ap', 'AP (Advanced Placement)')]
 LEVEL_SHORT = {'ks3': 'KS3', 'gcse': 'GCSE', 'a-level': 'A-Level', 'ibdp': 'IB Diploma', 'ap': 'AP'}
@@ -182,7 +189,7 @@ def head(title, desc, canon, extra=''):
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/fonts/lesson-fonts.css?v=20261116">
 <link rel="stylesheet" href="/site-lesson.css?v=20261118">
-<link rel="stylesheet" href="/teach/teach.css?v={V}">
+<link rel="stylesheet" href="/teach/teach.css?v={CSS_V}">
 {PLAUSIBLE}
 {extra}<script src="/site-account.js?v=20261118" defer></script>
 </head>
@@ -241,6 +248,7 @@ def main():
                 f'Free {short} lessons to assign: {n} short, curiosity-driven lessons by College Board unit and topic, to use alongside AP Classroom.',
                 f'Free {short} lessons to assign: {n} short lessons by College Board unit and topic, alongside AP Classroom practice.'] if len(x) <= 155)
         canon = f'{SITE}/teach/{k}.html'
+        slide_rows = []
 
         def item(i, r):
             slug, t, games, quiz = r[0], r[1], r[2], (r[3] if len(r) > 3 else 0)
@@ -253,7 +261,12 @@ def main():
                 tp = AP_TOPICS.get(lesson_stem(k, r) + '-mini-lesson.html', {})
                 tags += f'<span class="tc-tag">{e(("Topics " + (tp.get("cover") or tp["range"])) if tp.get("range") else "Science practices")}</span>'
             if games and d['a']: tags += '<span class="tc-tag g">Games</span>'
-            act = f'<a class="tc-btn" href="{e(lesson)}">Open lesson</a>'
+            stem = lesson_stem(k, r)
+            act = f'<a class="tc-btn" href="{e(lesson)}">Online lesson</a>'
+            if stem in SLIDES:
+                tags += '<span class="tc-tag s">Class slides</span>'
+                act += f'<a class="tc-btn" href="/teach/slides/{e(stem)}.html">Class slides</a>'
+                slide_rows.append(r)
             if has_session:
                 act += f'<a class="tc-btn" href="/teach/session.html?c={k}&amp;t={e(slug)}">Class session</a>'
                 stats['session'] += 1
@@ -330,6 +343,9 @@ def main():
             hero_h1 = f'{e(name)}: free lessons to set your class'
             hero_p = (f'{n} free interactive {e(name)} lesson{"s" if n != 1 else ""}{order_txt}, for class work, homework, cover or retrieval practice. No student login needed. '
                       'Press <b>Assign</b> to choose what to set (quiz, lesson, games or any mix) and share it through Teams, Google Classroom, a link or a QR code.')
+            if slide_rows:
+                hero_p += (' Every lesson also has free <b>class slides</b>: a ready-to-teach PowerPoint lesson for each mission.'
+                           if len(slide_rows) == n else ' Lessons marked <b>Class slides</b> also have a ready-to-teach PowerPoint lesson for each mission.')
         if d['l'] == 'ap':
             uses = ('<h2 class="tc-h2">How AP teachers use these lessons</h2><ul class="tc-uses">'
                     '<li><b>Before a new topic:</b> assign the mission that opens it, so students arrive with a question to answer.</li>'
@@ -362,6 +378,9 @@ def main():
 '''
         open(os.path.join(OUT, k + '.html'), 'w', encoding='utf8').write(page)
         stats['pages'] += 1
+        for r in slide_rows:
+            write_slides_page(k, d, r, name)
+            stats['slides_pages'] += 1
 
     # Course directory on teachers.html
     blocks = []
@@ -397,6 +416,99 @@ def main():
 
 
 TL_START, TL_END = '<!-- TEACH-LINK-START -->', '<!-- TEACH-LINK-END -->'
+
+
+SLIDES_JS = """<script>
+document.addEventListener("click", function (ev) {
+  var a = ev.target.closest && ev.target.closest("a[data-dl]");
+  if (a && window.plausible) window.plausible("Class slides download", { props: { deck: a.getAttribute("data-dl") } });
+});
+</script>"""
+
+
+def write_slides_page(k, d, r, name):
+    """teach/slides/<lesson stem>.html: one download per mission deck, for one lesson."""
+    stem = lesson_stem(k, r)
+    info = SLIDES[stem]
+    topic = r[1]
+    ms = info['missions']
+    n = len(ms)
+    lesson = f'/classcraft/adventures/{stem}-mini-lesson.html'
+    canon = f'{SITE}/teach/slides/{stem}.html'
+    title = f'{topic} class slides: {name} PowerPoint lessons'
+    if len(title) > 65: title = f'{topic}: {name} class slides'
+    desc = (f'Free {name} {topic} PowerPoint lessons: {n} ready-to-teach 60-minute lesson{"s" if n != 1 else ""} '
+            'with hook videos, worked examples, practice, an exam question and homework.')
+    if len(desc) > 160: desc = f'Free {name} {topic} PowerPoint lessons: {n} ready-to-teach 60-minute lessons with hook videos, practice and homework.'
+    url = lambda m: f'{SLIDES_CDN}/{info["dir"]}/{stem}/mission{m["n"]}.pptx'
+    items = ''
+    for m in ms:
+        obj = ''.join(f'<li>{e(o)}</li>' for o in m.get('obj', []))
+        items += (f'<li class="tc-item cs-item"><span class="tc-n">{m["n"]}</span><div class="tc-main">'
+                  f'<span class="tc-title">Mission {m["n"]}: {e(m["q"])}</span>'
+                  + (f'<ul class="cs-obj">{obj}</ul>' if obj else '')
+                  + f'<div class="tc-has"><span class="tc-tag">60 min</span><span class="tc-tag">{m["slides"]} slides</span>'
+                  f'<span class="tc-tag">PowerPoint · {m["bytes"] / 1e6:.1f} MB</span></div></div>'
+                  f'<div class="tc-act"><a class="tc-btn tc-pri" href="{e(url(m))}" data-dl="{e(stem)}/mission{m["n"]}" download>Download</a></div></li>')
+    ld = {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': title, 'description': desc, 'url': canon,
+          'inLanguage': 'en-GB', 'isAccessibleForFree': True,
+          'audience': {'@type': 'EducationalAudience', 'educationalRole': 'teacher'},
+          'isPartOf': {'@type': 'WebSite', 'name': 'Velvet Study', 'url': SITE + '/'},
+          'breadcrumb': {'@type': 'BreadcrumbList', 'itemListElement': [
+              {'@type': 'ListItem', 'position': 1, 'name': 'For teachers', 'item': SITE + '/teachers.html'},
+              {'@type': 'ListItem', 'position': 2, 'name': f'{name} teaching resources', 'item': f'{SITE}/teach/{k}.html'},
+              {'@type': 'ListItem', 'position': 3, 'name': f'{topic} class slides', 'item': canon}]},
+          'mainEntity': {'@type': 'ItemList', 'numberOfItems': n, 'itemListElement': [
+              {'@type': 'ListItem', 'position': i + 1, 'item': {
+                  '@type': 'LearningResource', 'name': f'{name} {topic}, Mission {m["n"]}: {m["q"]}', 'url': url(m),
+                  'learningResourceType': 'Presentation', 'encodingFormat': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                  'timeRequired': 'PT60M', 'educationalLevel': LEVEL_SHORT[d['l']], 'isAccessibleForFree': True,
+                  'teaches': m.get('obj', [])}} for i, m in enumerate(ms)]}}
+    extra = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False) + '</script>\n'
+    code = ((SPECS.get(k) or {}).get('specCode') or '').split(' (')[0]
+    spec_name = f'{name}{" (" + code + ")" if code else ""} {"syllabus" if "cambridge" in k else "specification"}'
+    page = head(title, desc, canon, extra) + f'''<body data-course="{k}">{NAV}
+<div class="page-hero">
+ <div class="page-hero-inner">
+  <div class="tc-crumb"><a href="/teachers.html">For teachers</a> · <a href="/teach/{k}.html">{e(name)}</a> · Class slides</div>
+  <h1>{e(name)}: {e(topic)} class slides</h1>
+  <p>{n} free PowerPoint lesson{"s" if n != 1 else ""}, one for each mission of the <a href="{e(lesson)}" style="color:var(--accent)">online {e(topic)} lesson</a>. Each one is a complete 60-minute lesson that builds click by click: a retrieval starter, the mission\'s hook video, worked examples, a hinge question, practice at three levels, an exam question and homework. Download, edit and teach.</p>
+  <div class="tc-act" style="justify-content:flex-start;margin-top:14px"><a class="tc-btn" href="{e(lesson)}">Online lesson</a><button type="button" class="tc-btn" data-assign="{e(r[0])}">Assign the online lesson</button></div>
+ </div>
+</div>
+<section class="section">
+ <div class="tc-wrap">
+ <h2 class="tc-h2">Download the lessons</h2>
+ <ol class="tc-list">{items}</ol>
+ <h2 class="tc-h2">What\'s in each lesson</h2>
+ <ul class="tc-uses">
+  <li><b>Do now:</b> three questions on the last mission (the homework check) and two on earlier topics, with answers on the next slide.</li>
+  <li><b>Hook:</b> the mission\'s short video and a prediction for students to make. You come back to it at the end.</li>
+  <li><b>Teach:</b> small steps with the online lesson\'s diagrams, a worked example (I do, then we do), a hinge question and a spot-the-mistake.</li>
+  <li><b>Practise:</b> bronze, silver and gold questions with answers.</li>
+  <li><b>Check:</b> an exam-style question with a mark scheme, and an exit ticket.</li>
+  <li><b>Homework:</b> the matching mission of the online lesson (QR code on the slide), or four printable questions. The next lesson\'s Do now checks it.</li>
+ </ul>
+ <h2 class="tc-h2">Before you teach</h2>
+ <ul class="tc-uses">
+  <li><b>Made for PowerPoint.</b> The fonts are Arial Rounded MT Bold and Calibri, which come with Microsoft Office. Keynote and Google Slides will open the files but may lose the click-by-click builds or the video.</li>
+  <li><b>The video is inside the file,</b> so it plays without an internet connection or YouTube.</li>
+  <li><b>Speaker notes</b> give timings, answers, common misconceptions, and support and stretch ideas.</li>
+  <li><b>Everything is editable:</b> change questions, cut slides or add your own.</li>
+ </ul>
+ <p class="tc-note">Written for the {e(spec_name)} and checked against it, claim by claim, by frontier AI models. Spotted a mistake or want something changed? <a href="/teachers.html#contact" style="color:var(--accent);font-weight:600;text-decoration:none">Tell us →</a></p>
+ <p class="tc-note"><a href="/teach/{k}.html" style="color:var(--accent);font-weight:600;text-decoration:none">← All {e(name)} lessons and class slides</a></p>
+ </div>
+</section>
+{FOOTER}
+<script src="/script.js"></script>
+{PAGE_JS}
+{SLIDES_JS}
+</body>
+</html>
+'''
+    os.makedirs(os.path.join(OUT, 'slides'), exist_ok=True)
+    open(os.path.join(OUT, 'slides', stem + '.html'), 'w', encoding='utf8').write(page)
 
 
 def link_revise_pages(courses):
