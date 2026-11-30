@@ -1,3 +1,29 @@
+/* aismWhenSeen(fn) — run fn now if the page is on screen, otherwise once it first is.
+   Facebook's Android app (and Chrome prerender) load linked pages in the background
+   before anyone taps them; Plausible holds the pageview until the page is shown, but
+   our on-load events ("Mini-lesson: started", "Mission: started", "Seasonal plug:
+   shown") used to fire anyway, giving sessions with events and no pageview. Every
+   lesson-page track() helper goes through this, so a page nobody opens sends nothing.
+   Added 2026-11-30. */
+(function () {
+  "use strict";
+  if (window.aismWhenSeen) return;
+  function seen() { return document.visibilityState === "visible" && !document.prerendering; }
+  var shown = seen(), q = [];
+  function flush() {
+    if (shown || !seen()) return;
+    shown = true;
+    document.removeEventListener("visibilitychange", flush);
+    document.removeEventListener("prerenderingchange", flush);
+    setTimeout(function () { var f; while ((f = q.shift())) { try { f(); } catch (e) {} } }, 300); // let Plausible send the pageview first
+  }
+  if (!shown) {
+    document.addEventListener("visibilitychange", flush);
+    document.addEventListener("prerenderingchange", flush);
+  }
+  window.aismWhenSeen = function (fn) { if (shown) { try { fn(); } catch (e) {} } else q.push(fn); };
+})();
+
 /* Shuffle the options of every quick-check MCQ (.opts[data-q] > button.opt) once,
    at load, so the correct answer has no fixed position. data-correct travels with
    the button and setupMCQ/ks3-hooks read it on click, so marking is unaffected.
@@ -246,23 +272,23 @@
     var me = document.currentScript || document.querySelector('script[src*="lesson-nav.js"]');
     var base = me && me.src ? me.src.replace(/lesson-nav\.js.*$/, "") : "../quizzes/";
     var s = document.createElement("script");
-    s.src = base + "lesson-next.js?v=20261106b";
+    s.src = base + "lesson-next.js?v=20261130";
     s.defer = true;
     document.head.appendChild(s);
     var a = document.createElement("script");          // teacher "assign this" button
-    a.src = base + "assign.js?v=20261106b";
+    a.src = base + "assign.js?v=20261130";
     a.defer = true;
     document.head.appendChild(a);
     var p = document.createElement("script");          // lesson progress, coins and ticks
-    p.src = base + "progress.js?v=20261123";
+    p.src = base + "progress.js?v=20261130";
     p.defer = true;
     document.head.appendChild(p);
     var nt = document.createElement("script");         // notes view on older (non-mission) lessons; no-op on mission lessons
-    nt.src = base + "lesson-notes.js?v=20261126e";
+    nt.src = base + "lesson-notes.js?v=20261130";
     nt.defer = true;
     document.head.appendChild(nt);
     var z = document.createElement("script");          // seasonal plug (seasonal.js switches itself off)
-    z.src = base + "seasonal.js?v=20261123";
+    z.src = base + "seasonal.js?v=20261130";
     z.defer = true;
     document.head.appendChild(z);
   } catch (e) {}

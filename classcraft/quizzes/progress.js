@@ -105,7 +105,7 @@
   function today() { return Math.floor(Date.now() / 86400000); }   // UTC day, as the server counts it
   function rd(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v || d; } catch (e) { return d; } }
   function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function track(n, p) { try { if (window.plausible) window.plausible(n, p ? { props: p } : undefined); } catch (e) {} }
+  function track(n, p) { try { if (window.plausible) (window.aismWhenSeen || function (f) { f(); })(function () { window.plausible(n, p ? { props: p } : undefined); }); } catch (e) {} }
   function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
   function stemOf(href) { var m = /([a-z0-9-]+)-mini-lesson\.html/.exec(href || ""); return m ? m[1] : null; }
   function groupOf(stem) { var m = RX.exec(stem || "") || apMatch(stem || ""); return m ? m[1] + "-" + m[2] + "-" + m[3] : null; }

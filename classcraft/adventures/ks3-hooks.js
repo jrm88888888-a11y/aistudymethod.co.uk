@@ -41,7 +41,7 @@
   var TAG = /-ibdp-/.test(LESSON) ? 'IB' : /-gcse-/.test(LESSON) ? 'GCSE' : 'KS3';   // analytics event prefix   // Bunny Stream library (fallback player only)
 
   function track(name, props) {
-    try { if (window.plausible) window.plausible(name, { props: props || {} }); } catch (e) {}
+    try { if (window.plausible) (window.aismWhenSeen || function (f) { f(); })(function () { window.plausible(name, { props: props || {} }); }); } catch (e) {}
   }
   function store(k, v) {
     try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }

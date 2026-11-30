@@ -61,7 +61,7 @@
       var p = {};
       if (ctx) { p.course = ctx.course; p.subject = ctx.subject; p.level = ctx.level; p.board = ctx.board; p.topic = ctx.topic; }
       if (extra) for (var k in extra) p[k] = extra[k];
-      window.plausible(name, { props: p });
+      (window.aismWhenSeen || function (f) { f(); })(function () { window.plausible(name, { props: p }); });
     } catch (e) {}
   }
   function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }

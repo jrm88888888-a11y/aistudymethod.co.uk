@@ -78,7 +78,7 @@
     return t.replace(/\s+/g, " ").trim();
   }
   function track(name, props) {
-    try { if (window.plausible) window.plausible(name, props ? { props: props } : undefined); } catch (e) {}
+    try { if (window.plausible) (window.aismWhenSeen || function (f) { f(); })(function () { window.plausible(name, props ? { props: props } : undefined); }); } catch (e) {}
   }
   function all(root, sel) { return [].slice.call(root.querySelectorAll(sel)); }
   function drop(root, sel) { all(root, sel).forEach(function (x) { x.remove(); }); }

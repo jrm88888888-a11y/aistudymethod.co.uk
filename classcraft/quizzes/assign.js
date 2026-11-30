@@ -49,7 +49,7 @@
   var ORDER = ["quiz", "lesson", "games"];
 
   function track(name, props) {
-    try { if (window.plausible) { if (props) window.plausible(name, { props: props }); else window.plausible(name); } } catch (e) {}
+    try { if (window.plausible) (window.aismWhenSeen || function (f) { f(); })(function () { if (props) window.plausible(name, { props: props }); else window.plausible(name); }); } catch (e) {}
   }
   function esc(t) {
     return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

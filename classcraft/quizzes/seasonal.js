@@ -54,7 +54,7 @@
   function settled(t) { return !!t && t.d === 2; }
   function rd(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function track(name, props) { try { if (window.plausible) window.plausible(name, { props: props || {} }); } catch (e) {} }
+  function track(name, props) { try { if (window.plausible) (window.aismWhenSeen || function (f) { f(); })(function () { window.plausible(name, { props: props || {} }); }); } catch (e) {} }
   function signedIn() { var a = rd("aism-auth"); return !!(a && a.token); }
   function treatState() { return rd(TK) || {}; }
   function finishedHere() {
