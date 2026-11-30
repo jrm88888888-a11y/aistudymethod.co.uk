@@ -314,7 +314,11 @@ def main():
                 for s in sibs)
             boards = f'<h2 class="tc-h2">{"Other AP courses" if d["l"] == "ap" else "Other exam boards"}</h2><div class="tc-boards">{chips}</div>'
 
-        uses = ('<h2 class="tc-h2">How teachers use these lessons</h2><ul class="tc-uses">'
+        uses = (('<h2 class="tc-h2">How teachers use these resources</h2><ul class="tc-uses">'
+                 '<li><b>Teaching in class:</b> each lesson has free <b>class slides</b>: a ready-to-teach, 60-minute PowerPoint lesson for every mission, '
+                 'with the hook video built in, worked examples, practice and an exam question. A <b>unit plan</b> for each topic sets out the lesson sequence, '
+                 'the practicals and a requisition list for your technician.</li>')
+                if has_slides else '<h2 class="tc-h2">How teachers use these lessons</h2><ul class="tc-uses">') + (
                 '<li><b>Homework:</b> set a lesson, quiz or game. Students get instant feedback on every question.</li>'
                 '<li><b>Cover lessons:</b> students work through a lesson on their own. No login or account needed.</li>'
                 '<li><b>Retrieval practice and starters:</b> a short quiz or game on an earlier topic.</li>'
