@@ -11,7 +11,8 @@
        for a signed-in visitor who has one). A press opens a small menu under it (19 Nov
        2026; it used to lead to the arcade): Choose avatar, Invite a friend,
        Give feedback (these three and Log out use auth.js, loaded at that
-       moment), Revision Arcade, Velvet Worlds, Log out. With scripts off, or
+       moment), Colours and text (30 Nov 2026; opens the /site-prefs.js panel, which this
+       file loads on html.sl pages), Revision Arcade, Velvet Worlds, Log out. With scripts off, or
        a new-tab click, the link still goes to the arcade.
      - The launch note (19 Nov 2026 to 26 Nov 2026, one week): a signed-in visitor sees one
        short pop-up, once per account per device, thanking them for their ideas
@@ -106,6 +107,7 @@
     ["Choose avatar", function (auth) { auth.openAvatars(); }],
     ["Invite a friend", function (auth) { auth.openInvite(); }],
     ["Give feedback", function (auth) { auth.openFeedback({ where: "site header" }); }],
+    ["Colours and text", function () { if (window.AismPrefs) window.AismPrefs.open(); }],
     ["Revision Arcade", "/classcraft/arcade.html"],
     ["Element Shop", "/classcraft/arcade/elements.html"],
     ["Velvet Worlds", "/velvet-worlds/"],
@@ -146,6 +148,7 @@
     css(); closeMenu(false);
     menu = document.createElement("div"); menu.className = "sa-menu"; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", "Your account");
     ITEMS.forEach(function (item, i) {
+      if (item[0] === "Colours and text" && !window.AismPrefs) return;   // only on pages that carry /site-prefs.js
       if (i === ITEMS.length - 1) { var sep = document.createElement("div"); sep.className = "sa-sep"; menu.appendChild(sep); }
       var b;
       if (typeof item[1] === "string") { b = document.createElement("a"); b.href = item[1]; b.addEventListener("click", function () { track("Header account menu: chosen", { item: item[0] }); }); }
@@ -234,6 +237,11 @@
 
   window.addEventListener("aism-auth-change", function () { if (!session()) closeMenu(false); else { setTimeout(noteCheck, 1500); setTimeout(noteCheck, 7000); } paint(); });   // after a log-in on this device (twice: the log-in box may still be closing)
   window.addEventListener("storage", function (e) { if (e.key === "aism-auth" || e.key === "aism-wallet") paint(); });
-  function start() { paint(); setTimeout(paint, 0); setTimeout(paint, 400); setTimeout(noteCheck, 1200); }
+  /* "Colours and text" (30 Nov 2026): the button and panel are /site-prefs.js, on restyled (html.sl) pages only. */
+  function loadPrefs() {
+    if (window.__aismPrefs || !document.documentElement.classList.contains("sl")) return;
+    var vp = document.createElement("script"); vp.src = "/site-prefs.js?v=20261130"; vp.defer = true; document.head.appendChild(vp);
+  }
+  function start() { paint(); setTimeout(paint, 0); setTimeout(paint, 400); setTimeout(noteCheck, 1200); loadPrefs(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

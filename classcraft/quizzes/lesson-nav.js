@@ -287,6 +287,10 @@
     nt.src = base + "lesson-notes.js?v=20261130";
     nt.defer = true;
     document.head.appendChild(nt);
+    var vp = document.createElement("script");         // "Colours and text" button and panel (/site-prefs.js, 30 Nov 2026)
+    vp.src = base.replace(/classcraft\/quizzes\/$/, "") + "site-prefs.js?v=20261130";
+    vp.defer = true;
+    document.head.appendChild(vp);
     var z = document.createElement("script");          // seasonal plug (seasonal.js switches itself off)
     z.src = base + "seasonal.js?v=20261130";
     z.defer = true;
