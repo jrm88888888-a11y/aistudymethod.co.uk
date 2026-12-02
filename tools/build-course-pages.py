@@ -9,6 +9,7 @@ Run from anywhere:  python3 tools/build-course-pages.py
 Pages for courses that no longer exist are reported, not deleted (leave a redirect stub).
 """
 import json, os, re, html, collections
+from head_snippet import PREFS   # reading-settings <script>, straight after <meta charset>
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'classcraft', 'quizzes', 'lesson-next')
@@ -210,6 +211,7 @@ for c in index:
 <html lang="en" class="sl">
 <head>
 <meta charset="UTF-8">
+{PREFS}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{e(title_tag)}</title>
 <meta name="description" content="{e(desc)}">

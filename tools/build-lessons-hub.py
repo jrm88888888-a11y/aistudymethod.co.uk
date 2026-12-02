@@ -9,6 +9,7 @@ tools/build-lesson-next.py first). Run from anywhere:
     python3 tools/build-lessons-hub.py
 """
 import re, json, os, html, collections
+from head_snippet import PREFS   # reading-settings <script>, straight after <meta charset>
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'classcraft', 'quizzes', 'lesson-next')
@@ -79,6 +80,7 @@ PAGE = f'''<!DOCTYPE html>
 <html lang="en" class="sl">
 <head>
 <meta charset="UTF-8">
+{PREFS}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mini-Lessons — about {about(total)} free interactive lessons for GCSE, A-Level, IB, AP and KS3 | Velvet Study</title>
 <meta name="description" content="Every free mini-lesson on Velvet Study: about {about(total)} interactive lessons for GCSE, A-Level, IB Diploma, AP and KS3, in exam-board and course order. Pick your level, subject and board and start a lesson in one click. No login needed.">

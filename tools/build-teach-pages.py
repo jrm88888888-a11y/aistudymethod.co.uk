@@ -18,6 +18,9 @@ OUT = os.path.join(ROOT, 'teach')
 SITE = 'https://aistudymethod.com'
 V = '20261008b'
 CSS_V = '20261130c'   # teach.css only (bumping V would touch every revise/ page)
+# Teacher tagline, shown in the hero of course pages that have class slides (inline style: no CSS_V bump).
+TAGLINE = ('<p class="tc-tagline" style="font-size:clamp(1.15rem,2.2vw,1.4rem);font-weight:700;color:var(--accent);'
+           'line-height:1.35;margin:-.35rem 0 .9rem;max-width:700px">Teach it. Catch them up. Go over it again. Revise it.</p>')
 
 def load_js_object(path, name):
     s = open(path, encoding='utf8').read()
@@ -148,7 +151,7 @@ def indexable(course, slug, stem=None):
     and duplicates (e.g. phantom qualifications delisted by delist-phantoms.py)."""
     f = f'{stem or course + "-" + slug}-mini-lesson.html'
     try:
-        h = open(os.path.join(CC, 'adventures', f), encoding='utf8', errors='ignore').read(6000)
+        h = head_of(open(os.path.join(CC, 'adventures', f), encoding='utf8', errors='ignore').read())
     except OSError:
         return False
     if RX_NOINDEX.search(h):
@@ -168,11 +171,23 @@ def board_label(level, board, spec):
     return bd
 
 
+from head_snippet import PREFS   # reading-settings <script>, straight after <meta charset>
+
+
+def head_of(s):
+    """The <head> of a page. Robots and canonical tags are looked for here, not in a fixed number
+    of characters: long descriptions and JSON-LD push them past any fixed cut-off (a 6000-character
+    cut-off silently dropped AP Chemistry: Equilibrium from its teacher page)."""
+    i = s.find('</head>')
+    return s if i < 0 else s[:i]
+
+
 def head(title, desc, canon, extra=''):
     return f'''<!DOCTYPE html>
 <html lang="en" class="sl">
 <head>
 <meta charset="UTF-8">
+{PREFS}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
@@ -317,7 +332,9 @@ def main():
         uses = (('<h2 class="tc-h2">How teachers use these resources</h2><ul class="tc-uses">'
                  '<li><b>Teaching in class:</b> each lesson has free <b>class slides</b>: a ready-to-teach, 60-minute PowerPoint lesson for every mission, '
                  'with the hook video built in, worked examples, practice and an exam question. A <b>unit plan</b> for each topic sets out the lesson sequence, '
-                 'the practicals and a requisition list for your technician.</li>')
+                 'the practicals and a requisition list for your technician.</li>'
+                 '<li><b>Catching up after absence:</b> send the link to the online lesson. A student who missed the topic works through it on their own, one mission at a time.</li>'
+                 '<li><b>Going over it again:</b> set the online lesson for students who didn\'t get it the first time. Each mission opens with a question and checks every step.</li>')
                 if has_slides else '<h2 class="tc-h2">How teachers use these lessons</h2><ul class="tc-uses">') + (
                 '<li><b>Homework:</b> set a lesson, quiz or game. Students get instant feedback on every question.</li>'
                 '<li><b>Cover lessons:</b> students work through a lesson on their own. No login or account needed.</li>'
@@ -352,6 +369,7 @@ def main():
             if slide_rows:
                 hero_p += (' Every lesson also has free <b>class slides</b>: a ready-to-teach PowerPoint lesson for each mission.'
                            if len(slide_rows) == n else ' Lessons marked <b>Class slides</b> also have a ready-to-teach PowerPoint lesson for each mission.')
+        hero_tag = '\n  ' + TAGLINE if (slide_rows and d['l'] != 'ap') else ''
         if d['l'] == 'ap':
             uses = ('<h2 class="tc-h2">How AP teachers use these lessons</h2><ul class="tc-uses">'
                     '<li><b>Before a new topic:</b> assign the mission that opens it, so students arrive with a question to answer.</li>'
@@ -363,7 +381,7 @@ def main():
 <div class="page-hero">
  <div class="page-hero-inner">
   <div class="tc-crumb"><a href="/teachers.html">For teachers</a> · <a href="/teachers.html#courses">All courses</a> · {e(LEVEL_SHORT[d['l']])}</div>
-  <h1>{hero_h1}</h1>
+  <h1>{hero_h1}</h1>{hero_tag}
   <p>{hero_p}</p>
  </div>
 </div>
@@ -562,7 +580,7 @@ def link_revise_pages(courses):
         if not f.endswith('.html'):
             continue
         s = open(os.path.join(rd, f), encoding='utf8').read()
-        if RX_NOINDEX.search(s[:6000]):
+        if RX_NOINDEX.search(head_of(s)):
             continue
         pages[f] = s
         cnt = collections.Counter()

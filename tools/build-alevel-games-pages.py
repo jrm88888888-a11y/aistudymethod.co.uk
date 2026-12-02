@@ -21,6 +21,7 @@ whenever the arcade's A-Level shelves change. The page chrome is lifted from
 the GCSE pages at build time so the two families stay visually identical.
 """
 import os, html, json, os, re, sys
+from head_snippet import PREFS   # reading-settings <script>, straight after <meta charset>
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SITE = "https://aistudymethod.com/"
@@ -195,7 +196,7 @@ HUB_CHROME = chrome("gcse-revision-games.html")
 def head(c, title, desc, url, og_title, og_desc, tw_desc, style_extra="", ld=None):
     if len(desc) > 165:
         print("  ! description %d chars: %s" % (len(desc), url))
-    out = ['<!DOCTYPE html>\n<html lang="en" class="sl">\n<head>\n<meta charset="UTF-8">\n'
+    out = ['<!DOCTYPE html>\n<html lang="en" class="sl">\n<head>\n<meta charset="UTF-8">\n' + PREFS + '\n'
            '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n',
            '<title>%s</title>\n' % E(title),
            '<meta name="description" content="%s">\n' % E(desc),
