@@ -1,4 +1,8 @@
-/* nav-menu.js — the Mini-lessons menu in the site header (Dec 2026).
+/* nav-menu.js — the Mini-lessons and Games menus in the site header (Dec 2026).
+   Games: hovering "Games" shows Revision Arcade, Velvet Blaster and Velvet Golf as picture cards, plus
+   links to the GCSE / A-Level games-by-subject pages, the Element Shop and velvetworlds.com. To add a game
+   (e.g. the racing game), add it to GAMES below with a 480x270 webp in /images/nav/.
+   Plausible: "Games menu: open" {view}, "Games menu: open game" {game, view}.
    Desktop (>820px): hovering, tapping or arrow-keying onto "Mini-lessons" opens a panel
    under the header: level → subject → exam board → every mini-lesson in that course, in
    specification order. Clicking a lesson opens it. Clicking "Mini-lessons" itself still
@@ -100,7 +104,109 @@
       ".nm-panel[data-step=course] .nm-top,.nm-panel[data-step=course] .nm-subjects{display:none!important}" +
     "}";
 
-  function init() {
+  var G = "nav .nav-links .nm-gpanel ";
+  var GCSS =
+    G + ".nm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:960px}" +
+    G + "a.nm-g{display:flex!important;flex-direction:column;padding:0!important;border:2px solid var(--border-accent);border-radius:14px;overflow:hidden;" +
+      "background:var(--bg-card)!important;text-decoration:none;color:var(--text-primary)!important;transition:transform .12s,box-shadow .12s}" +
+    G + "a.nm-g:hover," + G + "a.nm-g:focus-visible{transform:translateY(-2px);box-shadow:0 6px 0 var(--border-accent)}" +
+    G + ".nm-gimg{display:block;background:#0d0b1f;line-height:0}" +
+    G + ".nm-gimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}" +
+    G + ".nm-gt{display:flex;flex-direction:column;gap:3px;padding:10px 14px 13px}" +
+    G + ".nm-gt b{font-family:var(--fd,inherit);font-size:17px;font-weight:600;line-height:1.2}" +
+    G + ".nm-gt small{font-size:12px;font-weight:800;color:var(--accent2,var(--accent));letter-spacing:.2px}" +
+    G + ".nm-gt span{font-size:14px;font-weight:600;line-height:1.4;color:var(--text-secondary)}" +
+    G + ".nm-gfoot{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);max-width:960px}" +
+    G + ".nm-gfoot a{font-weight:700;font-size:14.5px!important;color:var(--accent)!important;padding:4px 2px!important;text-decoration:underline;text-underline-offset:3px;background:none!important}" +
+    "@media (max-width:820px){" +
+      G + ".nm-grid{grid-template-columns:1fr;gap:10px}" +
+      G + "a.nm-g{flex-direction:row;align-items:center}" +
+      G + ".nm-gimg{flex:0 0 112px}" +
+      G + ".nm-gt{padding:8px 12px}" +
+      G + ".nm-gt span{font-size:13.5px}" +
+      G + ".nm-gfoot{flex-direction:column;gap:2px;margin-top:10px}" +
+      G + ".nm-gfoot a{padding:8px 4px!important;font-size:15px!important}" +
+    "}";
+
+  // Shared open/close behaviour for a header item with a panel: hover on desktop, first tap opens on touch
+  // screens (a second tap follows the link), ArrowDown opens and Escape closes, and inside the phone drawer
+  // the link expands the panel in place. Opening one panel closes any other.
+  function wire(li, link, panel, h) {
+    var openT = 0, closeT = 0, lastPointer = "mouse";
+    li.classList.add("nm-li");
+    link.setAttribute("aria-haspopup", "true");
+    link.setAttribute("aria-expanded", "false");
+    link.setAttribute("aria-controls", panel.id);
+    function open(focusFirst) {
+      clearTimeout(closeT);
+      if (!panel.hidden) return;
+      try { document.dispatchEvent(new CustomEvent("nm:open", { detail: panel })); } catch (e) {}
+      panel.hidden = false;
+      link.setAttribute("aria-expanded", "true");
+      link.classList.add("nm-open");
+      h.onOpen(focusFirst);
+    }
+    function close() {
+      clearTimeout(openT);
+      if (panel.hidden) return;
+      panel.hidden = true;
+      link.setAttribute("aria-expanded", "false");
+      link.classList.remove("nm-open");
+      if (h.onClose) h.onClose();
+    }
+    document.addEventListener("nm:open", function (e) { if (e.detail !== panel) close(); });
+    li.addEventListener("mouseenter", function () {
+      if (mobile()) return;
+      clearTimeout(closeT);
+      if (h.onHover) h.onHover();
+      openT = setTimeout(function () { open(false); }, 120);
+    });
+    li.addEventListener("mouseleave", function () {
+      if (mobile() || lastPointer === "touch") return;   // touch screens send stray mouse events; outside taps close instead
+      clearTimeout(openT);
+      closeT = setTimeout(close, 280);
+    });
+    li.addEventListener("pointerdown", function (e) { lastPointer = e.pointerType || "mouse"; }, true);
+    document.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") lastPointer = "mouse"; }, { passive: true });
+    link.addEventListener("click", function (e) {
+      if (mobile()) {             // drawer: the link expands its panel instead of leaving the page
+        e.preventDefault(); e.stopPropagation();
+        if (panel.hidden) open(false); else close();
+        return;
+      }
+      if (lastPointer === "touch" && panel.hidden) { e.preventDefault(); open(false); }   // first tap opens, second follows the link
+    });
+    link.addEventListener("keydown", function (e) {
+      if (mobile()) return;
+      if (e.key === "ArrowDown" || (e.key === " " && panel.hidden)) { e.preventDefault(); open(true); }
+    });
+    li.addEventListener("focusout", function (e) {
+      if (mobile()) return;
+      // a re-render can remove the focused button, so check where focus and pointer actually are a moment later
+      if (!e.relatedTarget || !li.contains(e.relatedTarget)) closeT = setTimeout(function () {
+        if (!li.contains(document.activeElement) && !li.matches(":hover")) close();
+      }, 120);
+    });
+    li.addEventListener("focusin", function () { clearTimeout(closeT); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !panel.hidden && !mobile()) { close(); link.focus(); }
+    });
+    document.addEventListener("pointerdown", function (e) {
+      if (!panel.hidden && !mobile() && !li.contains(e.target)) close();
+    });
+    var onMQ = function () { close(); if (h.onReset) h.onReset(); };   // switching between phone and desktop layouts closes it
+    if (MQ.addEventListener) MQ.addEventListener("change", onMQ); else if (MQ.addListener) MQ.addListener(onMQ);
+  }
+
+  function findLink(re) {
+    var found = null;
+    [].forEach.call(document.querySelectorAll("nav .nav-links a"), function (a) {
+      if (!found && re.test(a.getAttribute("href") || "")) found = a;
+    });
+    return found && found.closest("li") ? found : null;
+  }
+
+  function initLessons() {
     var link = null;
     [].forEach.call(document.querySelectorAll("nav .nav-links a"), function (a) {
       if (!link && /(^|\/)lessons\.html$/.test(a.getAttribute("href") || "")) link = a;
@@ -108,15 +214,10 @@
     var li = link && link.closest("li");
     if (!li) return;
 
-    var styleEl = document.createElement("style");
-    styleEl.id = "nm-css";
-    styleEl.textContent = CSS;
-    document.head.appendChild(styleEl);
-
     var st = load();                       // {level, subject, boards: {"gcse/biology": "aqa"}}
     if (!st.boards) st.boards = {};
     var courses = null, loading = null, cache = {}, token = 0, opened = false, step = "level";
-    var openT = 0, closeT = 0, subT = 0, lastX = 0, lastPointer = "mouse";
+    var subT = 0, lastX = 0;
 
     li.classList.add("nm-li");
     link.setAttribute("aria-haspopup", "true");
@@ -226,74 +327,26 @@
       renderCourse();
     }
 
-    function open(focusFirst) {
-      clearTimeout(closeT);
-      if (!panel.hidden) return;
-      if (!st.level) st.level = "gcse";
-      step = mobile() ? (load().level ? "subject" : "level") : step;
-      panel.hidden = false;
-      link.setAttribute("aria-expanded", "true");
-      link.classList.add("nm-open");
-      renderAll();
-      ensure().then(function () {
-        if (st.subject && !subjectsFor(st.level).some(function (s) { return s[0] === st.subject; })) st.subject = "";
-        var had = panel.contains(document.activeElement);
+    wire(li, link, panel, {
+      onOpen: function (focusFirst) {
+        if (!st.level) st.level = "gcse";
+        step = mobile() ? (load().level ? "subject" : "level") : step;
         renderAll();
-        if (had || (focusFirst && document.activeElement === document.body)) refocus(".nm-lv[aria-pressed=true]");   // the re-render replaced the focused button
-      }).catch(function () {
-        elSub.innerHTML = "";
-        elCourse.innerHTML = '<p class="nm-hint">Couldn’t load the course list. <a href="/lessons.html">Browse every course →</a></p>';
-      });
-      if (!opened) { opened = true; track("Nav menu: open", { view: mobile() ? "mobile" : "desktop" }); }
-      if (focusFirst) { var f = elLv.querySelector("[aria-pressed=true]") || elLv.querySelector("button"); if (f) f.focus(); }
-    }
-    function close() {
-      clearTimeout(openT); clearTimeout(subT);
-      if (panel.hidden) return;
-      panel.hidden = true;
-      link.setAttribute("aria-expanded", "false");
-      link.classList.remove("nm-open");
-    }
-
-    /* ---- desktop: hover, touch, keyboard ---- */
-    li.addEventListener("mouseenter", function () {
-      if (mobile()) return;
-      clearTimeout(closeT);
-      ensure().catch(function () {});
-      openT = setTimeout(function () { open(false); }, 120);
-    });
-    li.addEventListener("mouseleave", function () {
-      if (mobile() || lastPointer === "touch") return;   // touch screens send stray mouse events; outside taps close instead
-      clearTimeout(openT);
-      closeT = setTimeout(close, 280);
-    });
-    li.addEventListener("pointerdown", function (e) { lastPointer = e.pointerType || "mouse"; }, true);
-    document.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") lastPointer = "mouse"; }, { passive: true });
-    link.addEventListener("click", function (e) {
-      if (mobile()) {             // drawer: the link opens the picker instead of leaving the page
-        e.preventDefault(); e.stopPropagation();
-        if (panel.hidden) open(false); else close();
-        return;
-      }
-      if (lastPointer === "touch" && panel.hidden) { e.preventDefault(); open(false); }   // first tap opens, second follows the link
-    });
-    link.addEventListener("keydown", function (e) {
-      if (mobile()) return;
-      if (e.key === "ArrowDown" || (e.key === " " && panel.hidden)) { e.preventDefault(); open(true); }
-    });
-    li.addEventListener("focusout", function (e) {
-      if (mobile()) return;
-      // a re-render can remove the focused button, so check where focus and pointer actually are a moment later
-      if (!e.relatedTarget || !li.contains(e.relatedTarget)) closeT = setTimeout(function () {
-        if (!li.contains(document.activeElement) && !li.matches(":hover")) close();
-      }, 120);
-    });
-    li.addEventListener("focusin", function () { clearTimeout(closeT); });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !panel.hidden && !mobile()) { close(); link.focus(); }
-    });
-    document.addEventListener("pointerdown", function (e) {
-      if (!panel.hidden && !mobile() && !li.contains(e.target)) close();
+        ensure().then(function () {
+          if (st.subject && !subjectsFor(st.level).some(function (s) { return s[0] === st.subject; })) st.subject = "";
+          var had = panel.contains(document.activeElement);
+          renderAll();
+          if (had || (focusFirst && document.activeElement === document.body)) refocus(".nm-lv[aria-pressed=true]");   // the re-render replaced the focused button
+        }).catch(function () {
+          elSub.innerHTML = "";
+          elCourse.innerHTML = '<p class="nm-hint">Couldn\u2019t load the course list. <a href="/lessons.html">Browse every course \u2192</a></p>';
+        });
+        if (!opened) { opened = true; track("Nav menu: open", { view: mobile() ? "mobile" : "desktop" }); }
+        if (focusFirst) { var f = elLv.querySelector("[aria-pressed=true]") || elLv.querySelector("button"); if (f) f.focus(); }
+      },
+      onClose: function () { clearTimeout(subT); },
+      onHover: function () { ensure().catch(function () {}); },
+      onReset: function () { step = "level"; }
     });
     panel.addEventListener("mousemove", function (e) { lastX = e.clientX; });
 
@@ -336,9 +389,63 @@
       if (e.key === back && i > 0) { e.preventDefault(); all[i - 1].focus(); }
     });
 
-    // switching between phone and desktop layouts closes the menu
-    var onMQ = function () { close(); step = "level"; };
-    if (MQ.addEventListener) MQ.addEventListener("change", onMQ); else if (MQ.addListener) MQ.addListener(onMQ);
+  }
+
+
+  /* ---- Games dropdown ---- */
+  var GAMES = [
+    { id: "arcade", name: "Revision Arcade", line: "22 retro revision games for every subject, level and exam board.",
+      href: "/classcraft/arcade.html", img: "/images/nav/revision-arcade.webp" },
+    { id: "blaster", name: "Velvet Blaster", tag: "Velvet Worlds", line: "Every element you collect in the Element Shop opens a 3D world to explore.",
+      href: "https://velvetworlds.com/blaster/", img: "/images/nav/velvet-blaster.webp" },
+    { id: "golf", name: "Velvet Golf", tag: "Velvet Worlds", line: "Mini-golf through the Standard Model, one course for each particle.",
+      href: "https://velvetworlds.com/golf/", img: "/images/nav/velvet-golf.webp" }
+  ];
+  var GAME_LINKS = [["GCSE games by subject", "/gcse-revision-games.html"], ["A-Level games by subject", "/alevel-revision-games.html"],
+    ["Element Shop", "/classcraft/arcade/elements.html"], ["All Velvet Worlds games →", "https://velvetworlds.com/"]];
+
+  function initGames() {
+    var link = findLink(/(^|\/)gcse-revision-games\.html$/);
+    if (!link) return;
+    var li = link.closest("li"), opened = false, imgs = false;
+    var panel = document.createElement("div");
+    panel.id = "nm-games";
+    panel.className = "nm-panel nm-gpanel";
+    panel.hidden = true;
+    panel.setAttribute("aria-label", "Games");
+    panel.innerHTML = '<div class="nm-panel-bridge"></div><div class="nm-inner"><div class="nm-grid">' +
+      GAMES.map(function (g) {
+        return '<a class="nm-g" href="' + esc(g.href) + '" data-g="' + g.id + '"><span class="nm-gimg"><img alt="" width="480" height="270" data-src="' + esc(g.img) + '"></span>' +
+          '<span class="nm-gt"><b>' + esc(g.name) + "</b>" + (g.tag ? "<small>" + esc(g.tag) + "</small>" : "") + "<span>" + esc(g.line) + "</span></span></a>";
+      }).join("") + '</div><div class="nm-gfoot">' +
+      GAME_LINKS.map(function (l) { return '<a href="' + esc(l[1]) + '">' + esc(l[0]) + "</a>"; }).join("") + "</div></div>";
+    li.appendChild(panel);
+    function loadImgs() {   // thumbnails load only once the menu is first used
+      if (imgs) return; imgs = true;
+      [].forEach.call(panel.querySelectorAll("img[data-src]"), function (im) { im.src = im.getAttribute("data-src"); });
+    }
+    wire(li, link, panel, {
+      onHover: loadImgs,
+      onOpen: function (focusFirst) {
+        loadImgs();
+        if (!opened) { opened = true; track("Games menu: open", { view: mobile() ? "mobile" : "desktop" }); }
+        if (focusFirst) { var f = panel.querySelector("a"); if (f) f.focus(); }
+      }
+    });
+    panel.addEventListener("click", function (e) {
+      var a = e.target.closest("a");
+      if (a) track("Games menu: open game", { game: a.getAttribute("data-g") || a.getAttribute("href"), view: mobile() ? "mobile" : "desktop" });
+    });
+  }
+
+  function init() {
+    if (document.getElementById("nm-css")) return;
+    var styleEl = document.createElement("style");
+    styleEl.id = "nm-css";
+    styleEl.textContent = CSS + GCSS;
+    document.head.appendChild(styleEl);
+    initLessons();
+    initGames();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
