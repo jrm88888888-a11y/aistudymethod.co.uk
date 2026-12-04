@@ -3,6 +3,10 @@
    links to the GCSE / A-Level games-by-subject pages, the Element Shop and velvetworlds.com. To add a game
    (e.g. the racing game), add it to GAMES below with a 480x270 webp in /images/nav/.
    Plausible: "Games menu: open" {view}, "Games menu: open game" {game, view}.
+   Velvet Revision: hovering it picks level → subject, then one card per exam board opens that course's
+   page (subjects.html?subject=&level=&board=). Data: classcraft/specs-manifest.json, filtered to the
+   same live AP courses as subjects.html. Starts on the course last opened there (localStorage "vr-last").
+   Plausible: "Revision menu: open" {view}, "Revision menu: open course" {course, view}.
    Desktop (>820px): hovering, tapping or arrow-keying onto "Mini-lessons" opens a panel
    under the header: level → subject → exam board → every mini-lesson in that course, in
    specification order. Clicking a lesson opens it. Clicking "Mini-lessons" itself still
@@ -127,6 +131,20 @@
       G + ".nm-gfoot{flex-direction:column;gap:2px;margin-top:10px}" +
       G + ".nm-gfoot a{padding:8px 4px!important;font-size:15px!important}" +
     "}";
+
+  var R = "nav .nav-links .nm-rpanel ";
+  var RCSS =
+    R + ".nm-body{height:min(52vh,440px)}" +
+    R + ".nm-rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:6px}" +
+    R + "a.nm-rv{display:flex!important;flex-direction:column;gap:2px;position:relative;padding:14px 40px 14px 16px!important;border:2px solid var(--border-accent);border-radius:14px;" +
+      "background:var(--bg-card)!important;text-decoration:none;color:var(--text-primary)!important;transition:transform .12s,box-shadow .12s}" +
+    R + "a.nm-rv:hover," + R + "a.nm-rv:focus-visible{transform:translateY(-2px);box-shadow:0 5px 0 var(--border-accent);background:var(--accent-soft)!important}" +
+    "html.sl " + R + "a.nm-rv:hover,html.sl " + R + "a.nm-rv:focus-visible{background:#fff1c2!important}" +
+    R + "a.nm-rv b{font-family:var(--fd,inherit);font-size:17px;font-weight:600;line-height:1.2}" +
+    R + "a.nm-rv small{font-size:13px;font-weight:700;color:var(--text-muted)}" +
+    R + "a.nm-rv span{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:800}" +
+    R + ".nm-rv-note{margin-top:16px;font-size:14px;font-weight:600;line-height:1.5;color:var(--text-secondary);max-width:640px}" +
+    "@media (max-width:820px){" + R + ".nm-body{height:auto}" + R + ".nm-rv-grid{grid-template-columns:1fr;gap:8px}" + R + ".nm-rv-note{font-size:13.5px}}";
 
   // Shared open/close behaviour for a header item with a panel: hover on desktop, first tap opens on touch
   // screens (a second tap follows the link), ArrowDown opens and Escape closes, and inside the phone drawer
@@ -438,14 +456,168 @@
     });
   }
 
+
+  /* ---- Velvet Revision menu: level → subject → one card per exam board → that course's page ---- */
+  var RV_LEVELS = [["ks3", "KS3"], ["gcse", "GCSE"], ["a-level", "A-Level"], ["ibdp", "IB"], ["ap", "AP"]];
+  var RV_BOARDS = ["aqa", "edexcel", "ocr", "eduqas", "ccea", "cambridge-igcse", "edexcel-igcse", "general", "hl", "sl",
+    "physics-1", "physics-2", "physics-c-mechanics", "physics-c-em", "collegeboard"];
+  // Same list as subjects.html: the AP courses with content on the site (the manifest lists more).
+  var RV_AP_LIVE = { "physics-ap-physics-1": 1, "physics-ap-physics-2": 1, "physics-ap-physics-c-mechanics": 1, "physics-ap-physics-c-em": 1, "chemistry-ap-collegeboard": 1 };
+  var RV_BOARD_LABEL = { "chemistry-ap-collegeboard": "AP Chemistry" };
+
+  function initRevision() {
+    var link = findLink(/(^|\/)subjects\.html$/);
+    if (!link) return;
+    var li = link.closest("li"), list = null, loading = null, opened = false, step = "level", subT = 0, lastX = 0;
+    var st = { level: "", subject: "" }, touched = false;
+    try { var nm = load(); if (nm.level) { st.level = nm.level; st.subject = nm.subject || ""; } } catch (e) {}
+    function syncLast() {   // start on the course this browser last opened in Velvet Revision (read at open time, so
+      if (touched || !list) return;   // a course chosen on subjects.html itself counts), else the Mini-lessons choice
+      var k = null;
+      try { k = localStorage.getItem("vr-last"); } catch (e) {}
+      list.forEach(function (e) { if (e.key === k) { st.level = e.level; st.subject = e.subject; } });
+    }
+    var panel = document.createElement("div");
+    panel.id = "nm-rev";
+    panel.className = "nm-panel nm-rpanel";
+    panel.hidden = true;
+    panel.setAttribute("aria-label", "Velvet Revision courses");
+    panel.innerHTML = '<div class="nm-panel-bridge"></div><div class="nm-inner">' +
+      '<div class="nm-mbar"><button type="button" class="nm-back" data-nm-back>‹ Back</button><span class="nm-crumb" data-nm-crumb></span></div>' +
+      '<div class="nm-top"><div class="nm-levels" data-nm-levels></div><a class="nm-all" href="/subjects.html">All courses →</a></div>' +
+      '<div class="nm-body"><div class="nm-subjects" data-nm-subjects></div><div class="nm-course" data-nm-course aria-live="polite"></div></div></div>';
+    li.appendChild(panel);
+    var elLv = panel.querySelector("[data-nm-levels]"), elSub = panel.querySelector("[data-nm-subjects]"),
+        elCourse = panel.querySelector("[data-nm-course]"), elCrumb = panel.querySelector("[data-nm-crumb]");
+
+    function ensure() {
+      if (!loading) loading = fetch("/classcraft/specs-manifest.json").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (m) {
+          list = m.filter(function (e) { return e.level !== "ap" || RV_AP_LIVE[e.key]; });
+        }).catch(function (e) { loading = null; throw e; });
+      return loading;
+    }
+    function subjects(lv) {
+      var seen = {}, out = [];
+      list.forEach(function (e) { if (e.level === lv && !seen[e.subject]) { seen[e.subject] = 1; out.push([e.subject, e.subjectDisplay]); } });
+      return out.sort(function (a, b) { return a[1].localeCompare(b[1]); });
+    }
+    function boards(lv, s) {
+      return list.filter(function (e) { return e.level === lv && e.subject === s; })
+        .sort(function (a, b) { return RV_BOARDS.indexOf(a.board) - RV_BOARDS.indexOf(b.board); });
+    }
+    function lvName(l) { for (var i = 0; i < RV_LEVELS.length; i++) if (RV_LEVELS[i][0] === l) return RV_LEVELS[i][1]; return l; }
+    function render() {
+      elLv.innerHTML = RV_LEVELS.map(function (l) {
+        return '<button type="button" class="nm-lv" data-lv="' + l[0] + '" aria-pressed="' + (l[0] === st.level) + '">' + l[1] + "</button>";
+      }).join("");
+      if (!list) { elSub.innerHTML = '<p class="nm-hint">Loading…</p>'; elCourse.innerHTML = ""; }
+      else {
+        elSub.innerHTML = subjects(st.level).map(function (s) {
+          return '<button type="button" class="nm-sub" data-s="' + esc(s[0]) + '" aria-pressed="' + (s[0] === st.subject) + '">' + esc(s[1]) + "</button>";
+        }).join("");
+        var on = elSub.querySelector("[aria-pressed=true]");
+        if (on && !mobile()) elSub.scrollTop = Math.max(0, on.offsetTop - elSub.clientHeight / 3);
+        renderCourse();
+      }
+      panel.setAttribute("data-step", step);
+      var sd = list && st.subject ? (boards(st.level, st.subject)[0] || {}).subjectDisplay : "";
+      elCrumb.textContent = step === "course" && sd ? lvName(st.level) + " · " + sd : lvName(st.level);
+    }
+    function renderCourse() {
+      var bs = st.subject ? boards(st.level, st.subject) : [];
+      if (!bs.length) { elCourse.innerHTML = '<p class="nm-hint">Point at a subject to choose your course.</p>'; return; }
+      var e0 = bs[0];
+      elCourse.innerHTML = '<div class="nm-head"><h3>' + esc(lvName(e0.level) + " " + e0.subjectDisplay) + '</h3><span class="nm-meta">' +
+        (bs.length > 1 ? "Choose your exam board" : "Your course") + "</span></div>" +
+        '<div class="nm-rv-grid">' + bs.map(function (e) {
+          var name = RV_BOARD_LABEL[e.key] || e.boardDisplay;
+          return '<a class="nm-rv" href="/subjects.html?subject=' + encodeURIComponent(e.subject) + "&level=" + encodeURIComponent(e.level) +
+            "&board=" + encodeURIComponent(e.board) + '" data-k="' + esc(e.key) + '"><b>' + esc(name) + "</b>" +
+            (e.specCode ? "<small>" + esc(e.specCode) + "</small>" : "") + "<span>→</span></a>";
+        }).join("") + "</div>" +
+        '<p class="nm-rv-note">Each course page has your whole ' + (e0.level === "ap" ? "course on one page, in course order" : "specification on one page, in exam-board order") +
+        ', with the six Velvet stages: View, Evaluate, Learn, Verify, Explore, Transform.</p>';
+    }
+    function setLevel(lv) {
+      touched = true;
+      if (st.level === lv) return;
+      st.level = lv;
+      if (list && !subjects(lv).some(function (s) { return s[0] === st.subject; })) st.subject = "";
+      render();
+    }
+    function setSubject(s) {
+      touched = true;
+      if (st.subject === s) return;
+      st.subject = s;
+      [].forEach.call(elSub.querySelectorAll(".nm-sub"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-s") === s)); });
+      renderCourse();
+    }
+    function refocus(sel) { var f = panel.querySelector(sel); if (f) f.focus(); }
+    function trySub(s, wait) {
+      var x0 = lastX;
+      subT = setTimeout(function () { if (lastX > x0 + 6) trySub(s, 110); else setSubject(s); }, wait);
+    }
+
+    wire(li, link, panel, {
+      onHover: function () { ensure().catch(function () {}); },
+      onOpen: function (focusFirst) {
+        syncLast();
+        if (!st.level) st.level = "gcse";
+        step = mobile() ? (st.subject ? "subject" : "level") : step;
+        render();
+        ensure().then(function () {
+          syncLast();
+          if (mobile() && step === "level" && st.subject) step = "subject";
+          if (st.subject && !subjects(st.level).some(function (s) { return s[0] === st.subject; })) st.subject = "";
+          var had = panel.contains(document.activeElement);
+          render();
+          if (had || (focusFirst && document.activeElement === document.body)) refocus(".nm-lv[aria-pressed=true]");
+        }).catch(function () {
+          elSub.innerHTML = "";
+          elCourse.innerHTML = '<p class="nm-hint">Couldn’t load the course list. <a href="/subjects.html">Open Velvet Revision →</a></p>';
+        });
+        if (!opened) { opened = true; track("Revision menu: open", { view: mobile() ? "mobile" : "desktop" }); }
+        if (focusFirst) refocus(".nm-lv[aria-pressed=true]");
+      },
+      onClose: function () { clearTimeout(subT); },
+      onReset: function () { step = "level"; }
+    });
+    panel.addEventListener("mousemove", function (e) { lastX = e.clientX; });
+    panel.addEventListener("click", function (e) {
+      var t = e.target.closest("button, a");
+      if (!t) return;
+      if (t.hasAttribute("data-lv")) { setLevel(t.getAttribute("data-lv")); if (mobile()) { step = "subject"; render(); } else refocus(".nm-lv[aria-pressed=true]"); return; }
+      if (t.hasAttribute("data-s")) { clearTimeout(subT); setSubject(t.getAttribute("data-s")); if (mobile()) { step = "course"; render(); li.parentNode.scrollTop = Math.max(0, li.offsetTop - 8); } return; }
+      if (t.hasAttribute("data-nm-back")) { step = step === "course" ? "subject" : "level"; render(); return; }
+      if (t.classList.contains("nm-rv")) track("Revision menu: open course", { course: t.getAttribute("data-k"), view: mobile() ? "mobile" : "desktop" });
+    });
+    panel.addEventListener("mouseover", function (e) {
+      if (mobile()) return;
+      var lv = e.target.closest(".nm-lv"), sb = e.target.closest(".nm-sub");
+      if (lv) { clearTimeout(subT); var l = lv.getAttribute("data-lv"); subT = setTimeout(function () { setLevel(l); }, 140); return; }
+      if (sb) { clearTimeout(subT); trySub(sb.getAttribute("data-s"), st.subject ? 130 : 50); return; }
+      if (e.target.closest(".nm-course")) clearTimeout(subT);
+    });
+    panel.addEventListener("keydown", function (e) {
+      var t = e.target, row = t.classList.contains("nm-lv") ? ".nm-lv" : t.classList.contains("nm-sub") ? ".nm-sub" : "";
+      if (!row) return;
+      var all = [].slice.call(panel.querySelectorAll(row)), i = all.indexOf(t),
+          fwd = row === ".nm-lv" ? "ArrowRight" : "ArrowDown", back = row === ".nm-lv" ? "ArrowLeft" : "ArrowUp";
+      if (e.key === fwd && i < all.length - 1) { e.preventDefault(); all[i + 1].focus(); }
+      if (e.key === back && i > 0) { e.preventDefault(); all[i - 1].focus(); }
+    });
+  }
+
   function init() {
     if (document.getElementById("nm-css")) return;
     var styleEl = document.createElement("style");
     styleEl.id = "nm-css";
-    styleEl.textContent = CSS + GCSS;
+    styleEl.textContent = CSS + GCSS + RCSS;
     document.head.appendChild(styleEl);
     initLessons();
     initGames();
+    initRevision();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
