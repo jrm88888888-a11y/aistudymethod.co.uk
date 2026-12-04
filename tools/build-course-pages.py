@@ -223,7 +223,7 @@ for c in index:
 <meta property="og:title" content="{e(title_tag if ap else title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{SITE}/lessons/{e(c['k'])}.html">
-<meta property="og:image" content="{SITE}/og-share.png">
+<meta property="og:image" content="{SITE}/og-share.png?v=20261203">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/fonts/lesson-fonts.css?v=20261116">

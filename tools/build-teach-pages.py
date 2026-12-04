@@ -199,7 +199,7 @@ def head(title, desc, canon, extra=''):
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{canon}">
-<meta property="og:image" content="{SITE}/og-share.png">
+<meta property="og:image" content="{SITE}/og-share.png?v=20261203">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/fonts/lesson-fonts.css?v=20261116">

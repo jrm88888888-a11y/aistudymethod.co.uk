@@ -207,11 +207,11 @@ def head(c, title, desc, url, og_title, og_desc, tw_desc, style_extra="", ld=Non
            '<meta property="og:title" content="%s">\n' % E(og_title),
            '<meta property="og:description" content="%s">\n' % E(og_desc),
            '<meta property="og:url" content="%s">\n' % url,
-           '<meta property="og:image" content="https://aistudymethod.com/og-share.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n',
+           '<meta property="og:image" content="https://aistudymethod.com/og-share.png?v=20261203">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n',
            '<meta name="twitter:card" content="summary_large_image">\n',
            '<meta name="twitter:title" content="%s">\n' % E(og_title),
            '<meta name="twitter:description" content="%s">\n' % E(tw_desc),
-           '<meta name="twitter:image" content="https://aistudymethod.com/og-share.png">\n',
+           '<meta name="twitter:image" content="https://aistudymethod.com/og-share.png?v=20261203">\n',
            c["fonts"] + "\n",
            "<style>" + c["style"].rstrip() + "\n" + style_extra + "</style>\n",
            c["plausible"] + "\n"]
