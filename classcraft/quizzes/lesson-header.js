@@ -8,9 +8,14 @@
    site header (html.sl) is left alone.
 
    What is different from the header on general pages:
-     - No "Log in" / account button and no "Aa" button: the lesson's own top bar already
-       has the coins / log-in chip, and the back strip has "Aa" (site-prefs.js).
-       So the tabs sit in the middle with nothing on the right.
+     - The "Log in" / account button is here as on every page (/site-account.js: the
+       username and coin balance when signed in, with its menu). It and the lesson's own
+       chip in the top bar (progress.js) read the same saved wallet and repaint on the
+       same "aism-auth-change" event, so the two always show the same balance. Where
+       this button is on show (wider than 1100px) the lesson's chip is hidden while it
+       would only repeat it (signed in, or a plain "Log in"); it stays whenever there are
+       unsaved coins to keep, and on narrower screens.
+     - No "Aa" button here: the back strip already has it (site-prefs.js).
      - The Mini-lessons and Velvet Revision menus open on this lesson's own course
        (window.__nmCourse, read by nav-menu.js), with this lesson marked in the list.
      - The look comes from the CSS below, not style.css + site-lesson.css (lesson pages
@@ -29,6 +34,8 @@
      "Lesson header: click" {to, state}
         to    = logo | Mini-lessons | Games | Velvet Revision | Teachers, or
                 "menu: <tab>" for a link inside that tab's menu
+                (the account button is not counted here: site-account.js has its own
+                "Header log in: opened" and "Header account menu: opened")
         state = welcome | lesson | complete (which lesson screen was showing)
    The menus' own events ("Nav menu: open lesson" and so on) fire here as they do
    everywhere; filter them by page to see lesson pages only.
@@ -74,11 +81,20 @@
     N + ".nav-links a:hover," + N + ".nav-links a.active{background:#fff1c2;color:#2c2840}" +
     N + ".nav-links a.active{font-weight:600}" +
     N + ".nav-links a:focus-visible," + N + "a.logo:focus-visible," + N + ".nav-toggle:focus-visible{outline:3px solid #0b5bbf;outline-offset:2px}" +
-    N + ".nav-right{display:flex;align-items:center;justify-content:flex-end;gap:12px}" +
+    N + ".nav-right{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}" +
+    N + ".btn-primary{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:10px 22px;background:#ffc83d;color:#2c2840;" +
+      "border:2.5px solid #2c2840;border-radius:14px;box-shadow:0 4px 0 #2c2840;font-family:var(--nu);font-size:13.5px;font-weight:600;line-height:1.6;" +
+      "text-decoration:none;white-space:nowrap;cursor:pointer;transition:transform .08s,box-shadow .08s}" +
+    N + ".btn-primary:hover{transform:translateY(-1px);box-shadow:0 5px 0 #2c2840}" +
+    N + ".btn-primary:active{transform:translateY(3px);box-shadow:0 1px 0 #2c2840}" +
+    N + ".btn-primary:focus-visible{outline:3px solid #0b5bbf;outline-offset:2px}" +
+    N + ".nav-links a.nav-drawer-cta{display:none}" +
+    /* the header's account button is on show: the lesson's own chip would only repeat it (it stays for unsaved coins) */
+    "@media (min-width:1101px){html.lh #lp-chip.in,html.lh #lp-chip.out{display:none}}" +
+    "@media (min-width:821px) and (max-width:1100px){" + N + ".nav-right{display:none}}" +
     N + ".nav-toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;flex-shrink:0;cursor:pointer;" +
       "background:none;border:2.5px solid #2c2840;border-radius:12px;color:#2c2840}" +
     N + ".nav-toggle svg{width:22px;height:22px}" +
-    N + ".nav-drawer-cta{display:none}" +
     "html.lh .nav-backdrop{position:fixed;inset:0;z-index:125;background:rgba(15,17,23,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);" +
       "opacity:0;pointer-events:none;transition:opacity .2s ease}" +
     "html.lh .nav-backdrop.open{opacity:1;pointer-events:auto}" +
@@ -102,6 +118,8 @@
       N + ".nav-links>li{display:block;width:100%}" +
       N + ".nav-links>li+li{margin-top:4px}" +
       N + ".nav-links>li>a{display:block;width:100%}" +
+      N + ".nav-links a.nav-drawer-cta{display:block;margin-top:16px;padding:14px;text-align:center;background:#ffc83d;color:#2c2840;border:2.5px solid #2c2840;" +
+        "border-radius:14px;box-shadow:0 4px 0 #2c2840;font-family:var(--fd);font-size:15.5px;font-weight:600}" +
     "}" +
     "@media (max-width:600px){" +
       "nav.lh-nav{--nav-h:60px}" +
@@ -111,7 +129,7 @@
       "html.lh .ln-rail{top:73px}" +
       "html.lh .lp-pop{top:77px}" +
     "}" +
-    "@media (prefers-reduced-motion:reduce){" + N + ".nav-links," + N + ".nav-links a,html.lh .nav-backdrop{transition:none}}" +
+    "@media (prefers-reduced-motion:reduce){" + N + ".nav-links," + N + ".nav-links a," + N + ".btn-primary,html.lh .nav-backdrop{transition:none}}" +
     "@media print{nav.lh-nav,html.lh .nav-backdrop{display:none!important}html.lh body>.app{margin-top:0!important}}";
 
   var TABS = [["/lessons.html", "Mini-lessons"], ["/gcse-revision-games.html", "Games"], ["/subjects.html", "Velvet Revision"], ["/teachers.html", "Teachers"]];
@@ -130,7 +148,7 @@
   function addScript(src) {
     var s = document.createElement("script");
     s.src = src;
-    s.async = false;            // keep the order they are added in: the drawer, then the menus
+    s.async = false;            // keep the order they are added in: the drawer, the account button, then the menus
     document.head.appendChild(s);
   }
 
@@ -153,7 +171,7 @@
         '<ul class="nav-links">' +
           TABS.map(function (t, i) { return '<li><a href="' + t[0] + '"' + (i === 0 ? ' class="active"' : "") + ">" + t[1] + "</a></li>"; }).join("") +
         "</ul>" +
-        '<div class="nav-right"></div>' +
+        '<div class="nav-right"><a href="/classcraft/arcade.html#log-in" class="btn-primary">Log in</a></div>' +
       "</div>";
     document.body.insertBefore(nav, document.body.firstChild);
 
@@ -175,6 +193,7 @@
     } catch (e) {}
 
     if (!document.querySelector('script[src*="/script.js"]')) addScript(ROOT + "script.js");
+    if (!window.__aismSiteAccount) addScript(ROOT + "site-account.js?v=20261118");   // paints the Log in / account button (and its copy in the drawer)
     if (!window.__nmInit) addScript(ROOT + "nav-menu.js?v=" + V);
   }
 

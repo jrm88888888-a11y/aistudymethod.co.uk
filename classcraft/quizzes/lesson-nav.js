@@ -297,7 +297,7 @@
     z.defer = true;
     document.head.appendChild(z);
     var hd = document.createElement("script");         // the site header with its hover menus (lesson-header.js, 5 Dec 2026)
-    hd.src = base + "lesson-header.js?v=20261205";
+    hd.src = base + "lesson-header.js?v=20261205b";
     hd.defer = true;
     document.head.appendChild(hd);
   } catch (e) {}
