@@ -61,6 +61,7 @@ AP_PREFIX = {"physics-ap-physics-1": "physics-ap-1", "physics-ap-physics-2": "ph
              "physics-ap-physics-c-mechanics": "physics-ap-c-mechanics", "physics-ap-physics-c-em": "physics-ap-c-em",
              "chemistry-ap-collegeboard": "chemistry-ap",
              "biology-ap-collegeboard": "biology-ap",
+             "psychology-ap-collegeboard": "psychology-ap",
              "world-religions-ap-world-history": "religion-ap-world-history"}
 def course_prefix(k):
     return AP_PREFIX.get(k, k.replace("-ibdp-sl", "-ibdp"))

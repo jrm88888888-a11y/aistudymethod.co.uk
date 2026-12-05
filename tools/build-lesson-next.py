@@ -59,6 +59,7 @@ AP_COURSES = [  # (file prefix, subject, board, course name)
     ('chemistry-ap', 'chemistry', 'collegeboard', 'AP Chemistry'),
     ('religion-ap-world-history', 'world-religions', 'world-history', 'AP World History: World Religions'),
     ('biology-ap', 'biology', 'collegeboard', 'AP Biology'),
+    ('psychology-ap', 'psychology', 'collegeboard', 'AP Psychology'),
     ('economics-ap-microeconomics', 'economics', 'microeconomics', 'AP Microeconomics'),
     ('economics-ap-macroeconomics', 'economics', 'macroeconomics', 'AP Macroeconomics'),
 ]
