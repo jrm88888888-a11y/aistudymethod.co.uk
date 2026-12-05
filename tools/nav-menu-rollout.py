@@ -15,7 +15,7 @@ Re-running --apply refreshes the block (e.g. a new ?v= after editing nav-menu.js
 import os, re, sys
 
 VERSION = "20261203"
-SKIP_DIRS = {".git", "_dev", "_to_delete", "_to_delete_locks", "_tmp", "_bunny-upload", "node_modules", "adventures", "Claude outputs"}
+SKIP_DIRS = {".git", "_dev", "_to_delete", "_to_delete_locks", "_tmp", "_bunny-upload", "node_modules", "Claude outputs"}
 BLOCK_RE = re.compile(r"<!-- NAV-MENU-START -->.*?<!-- NAV-MENU-END -->", re.S)
 MINI_RE = re.compile(r'<ul class="nav-links">.*?href="(?:/|\.\./)?lessons\.html"[^>]*>Mini-lessons</a>', re.S)
 SCRIPT_RE = re.compile(r'<script[^>]+src="(?:/|\.\./)*script\.js[^"]*"')

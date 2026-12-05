@@ -79,6 +79,7 @@
       "font-family:var(--nu,'DM Sans',sans-serif)!important;font-size:14.5px!important;font-weight:700!important;line-height:1.35;color:var(--text-primary)!important;background:none}" +
     P + "a.nm-l:hover," + P + "a.nm-l:focus-visible{background:var(--accent-soft)!important;color:var(--accent)!important}" +
     "html.sl " + P + "a.nm-l:hover,html.sl " + P + "a.nm-l:focus-visible{background:#fff1c2!important;color:var(--text-primary)!important}" +
+    P + "a.nm-l[aria-current]{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 2px var(--accent)}" +
     P + ".nm-n{flex:0 0 auto;min-width:24px;height:22px;padding:0 5px;border-radius:11px;border:1.5px solid var(--border-accent);font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:-1px}" +
     P + "a.nm-cp{display:inline-block;margin-top:12px;font-weight:700;font-size:14px!important;color:var(--accent)!important;padding:4px 8px!important;text-decoration:underline;text-underline-offset:3px}" +
     "@media (max-width:1024px){" + P + ".nm-inner{padding:14px 1.25rem 16px}" + P + ".nm-body{grid-template-columns:200px 1fr}}" +
@@ -234,6 +235,18 @@
 
     var st = load();                       // {level, subject, boards: {"gcse/biology": "aqa"}}
     if (!st.boards) st.boards = {};
+    // On a mini-lesson page (classcraft/quizzes/lesson-header.js sets window.__nmCourse to the lesson's course key,
+    // e.g. "maths-a-level-aqa") the menu starts on that course, so the rest of the course is one hover away. The
+    // level is read from the key straight away; subject and board follow once the course list has loaded. Nothing
+    // is saved until the visitor picks something themselves.
+    var here = window.__nmCourse || "", hereLv = here && /-(ks3|gcse|a-level|ibdp|ap)(-|$)/.exec(here);
+    if (hereLv) st.level = hereLv[1];
+    function applyHere() {
+      if (!here || !courses) return;
+      var hc = courses.filter(function (c) { return c.k === here; })[0];
+      if (hc) { st.level = hc.l; st.subject = hc.s; st.boards[hc.l + "/" + hc.s] = hc.b; }
+      here = "";
+    }
     var courses = null, loading = null, cache = {}, token = 0, opened = false, step = "level";
     var subT = 0, lastX = 0;
 
@@ -319,7 +332,7 @@
         var rows = d.t || [];
         elCourse.innerHTML = head + chips + '<ol class="nm-lessons">' + rows.map(function (r, i) {
           var href = "/classcraft/adventures/" + (r[4] || c.k + "-" + r[0]) + "-mini-lesson.html";
-          return '<li><a class="nm-l" href="' + esc(href) + '" data-k="' + esc(c.k) + '" data-t="' + esc(r[0]) + '"><span class="nm-n">' + (i + 1) +
+          return '<li><a class="nm-l" href="' + esc(href) + '"' + (href === location.pathname ? ' aria-current="page"' : "") + ' data-k="' + esc(c.k) + '" data-t="' + esc(r[0]) + '"><span class="nm-n">' + (i + 1) +
             "</span><span>" + esc(r[1]) + "</span></a></li>";
         }).join("") + "</ol>" + foot;
       }
@@ -351,6 +364,7 @@
         step = mobile() ? (load().level ? "subject" : "level") : step;
         renderAll();
         ensure().then(function () {
+          applyHere();
           if (st.subject && !subjectsFor(st.level).some(function (s) { return s[0] === st.subject; })) st.subject = "";
           var had = panel.contains(document.activeElement);
           renderAll();
@@ -473,9 +487,12 @@
     try { var nm = load(); if (nm.level) { st.level = nm.level; st.subject = nm.subject || ""; } } catch (e) {}
     function syncLast() {   // start on the course this browser last opened in Velvet Revision (read at open time, so
       if (touched || !list) return;   // a course chosen on subjects.html itself counts), else the Mini-lessons choice
-      var k = null;
+      var k = null, hit = false;
       try { k = localStorage.getItem("vr-last"); } catch (e) {}
-      list.forEach(function (e) { if (e.key === k) { st.level = e.level; st.subject = e.subject; } });
+      [window.__nmCourse, k].forEach(function (key) {       // on a mini-lesson page, that lesson's course comes first
+        if (hit || !key) return;
+        list.forEach(function (e) { if (e.key === key) { st.level = e.level; st.subject = e.subject; hit = true; } });
+      });
     }
     var panel = document.createElement("div");
     panel.id = "nm-rev";
@@ -613,7 +630,8 @@
     if (document.getElementById("nm-css")) return;
     var styleEl = document.createElement("style");
     styleEl.id = "nm-css";
-    styleEl.textContent = CSS + GCSS + RCSS;
+    // html.lh = a mini-lesson page with the header added by classcraft/quizzes/lesson-header.js: same menu colours as html.sl
+    styleEl.textContent = (CSS + GCSS + RCSS).replace(/html\.sl /g, ":is(html.sl,html.lh) ");
     document.head.appendChild(styleEl);
     initLessons();
     initGames();

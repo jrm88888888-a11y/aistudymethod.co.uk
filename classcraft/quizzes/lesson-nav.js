@@ -266,7 +266,8 @@
 
 /* Load the "What next?" card (lesson-next.js) and the teacher assign button
    (assign.js) alongside the rail, so every mini-lesson that carries
-   lesson-nav.js gets them with no per-lesson edit. */
+   lesson-nav.js gets them with no per-lesson edit. The site header
+   (lesson-header.js) is loaded the same way. */
 (function () {
   try {
     var me = document.currentScript || document.querySelector('script[src*="lesson-nav.js"]');
@@ -295,5 +296,9 @@
     z.src = base + "seasonal.js?v=20261130";
     z.defer = true;
     document.head.appendChild(z);
+    var hd = document.createElement("script");         // the site header with its hover menus (lesson-header.js, 5 Dec 2026)
+    hd.src = base + "lesson-header.js?v=20261205";
+    hd.defer = true;
+    document.head.appendChild(hd);
   } catch (e) {}
 })();
