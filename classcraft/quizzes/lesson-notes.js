@@ -127,7 +127,7 @@
 
   var STRIP = ".ks3-hook, .ks3-guess, .ks3-yourguess, .ks3-missions, .lp-total, #resume, .resume, .dg-steps, .ex-ctl, " +
     ".eg-pred, .eg-ctrls, .eg-actions, .eg-fb, .eg-read, .eg-config, .fr-audio, [data-clip], audio, video, noscript, " +
-    "button, input, select, textarea, .opts, .activity, .feedback, .nav, .ln-rail, .lp-coinnote, script, [data-q], .lnp, .lnpv, .lsp-foot";
+    "button, input, select, textarea, .opts, .activity, .feedback, .nav, .ln-rail, .lp-coinnote, script, [data-q], .lnp, .lnpv, .lsp-foot, .lw-x, .lw-hide";
 
   function cloneForNotes(node, n) {
     var c = node.cloneNode(true);

@@ -285,7 +285,7 @@
     p.defer = true;
     document.head.appendChild(p);
     var nt = document.createElement("script");         // notes view on older (non-mission) lessons; no-op on mission lessons
-    nt.src = base + "lesson-notes.js?v=20261130";
+    nt.src = base + "lesson-notes.js?v=20261206";
     nt.defer = true;
     document.head.appendChild(nt);
     var vp = document.createElement("script");         // "Colours and text" button and panel (/site-prefs.js, 30 Nov 2026)
@@ -296,6 +296,10 @@
     z.src = base + "seasonal.js?v=20261130";
     z.defer = true;
     document.head.appendChild(z);
+    var lw = document.createElement("script");         // welcome screen as a landing page: hero, Start + notes buttons, mission grid (lesson-welcome.js, 6 Dec 2026)
+    lw.src = base + "lesson-welcome.js?v=20261206";
+    lw.defer = true;
+    document.head.appendChild(lw);
     var hd = document.createElement("script");         // the site header with its hover menus (lesson-header.js, 5 Dec 2026)
     hd.src = base + "lesson-header.js?v=20261205b";
     hd.defer = true;
