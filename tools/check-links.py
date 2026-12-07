@@ -43,7 +43,7 @@ for p in pages():
     s = open(p, encoding="utf-8", errors="ignore").read()
     scanned += 1
     for h in set(RX.findall(s)):
-        if h.startswith(("http", "mailto:", "tel:", "//", "data:", "javascript:")) or "'" in h or "$" in h or "{" in h:
+        if h.startswith(("http", "mailto:", "tel:", "//", "data:", "javascript:", "hosted:", "youtube:", "render:")) or "'" in h or "$" in h or "{" in h:
             continue
         if h.startswith(SITE): h = "/" + h[len(SITE):]
         h = unquote(h)
@@ -62,7 +62,8 @@ AP_PREFIX = {"physics-ap-physics-1": "physics-ap-1", "physics-ap-physics-2": "ph
              "chemistry-ap-collegeboard": "chemistry-ap",
              "biology-ap-collegeboard": "biology-ap",
              "psychology-ap-collegeboard": "psychology-ap",
-             "world-religions-ap-world-history": "religion-ap-world-history"}
+             "world-religions-ap-world-history": "religion-ap-world-history",
+             "music-ks3-general": "music-ks3"}
 def course_prefix(k):
     return AP_PREFIX.get(k, k.replace("-ibdp-sl", "-ibdp"))
 bad_back = []
