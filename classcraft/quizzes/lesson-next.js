@@ -39,6 +39,9 @@
                                Mission check once it is passed (via=strip on the
                                next "Mission: started" when "continue" is used)
    All of these need a matching Goal in Plausible to show up on the dashboard.
+   Dec 2026: when the lesson's topic has past paper questions, the card adds a "Past paper questions"
+   link to that topic on the course's past papers page (/past-papers/lesson-links.json, written by
+   tools/past-papers/build-past-papers.py), counted as "Mini-lesson next: papers".
    If anything is missing the card does nothing; the events still fire. */
 (function () {
   "use strict";
@@ -156,7 +159,7 @@
   // row[4] names the lesson file when it isn't <group>-<slug> (one file shared by two boards)
   function fileFor(row) { return (row[4] || group + "-" + row[0]) + SUF; }
 
-  function build(fin, data, slug) {
+  function build(fin, data, slug, papers) {
     var rows = (data && data.t) || [], at = -1;
     for (var k = 0; k < rows.length; k++) if (rows[k][0] === slug) { at = k; break; }
     if (at < 0) return;
@@ -183,6 +186,7 @@
     var hasVerify = (data.v || []).indexOf(me[0]) >= 0 && topicQ;
     if (hasVerify) row2 += '<a data-lnx="verify" href="../verify/verify-quiz.html?' + esc(topicQ) + '"><small>Prove it stuck</small>✅ Verify quiz</a>';
     html += '<div class="' + (hasVerify ? "lnx-row2" : "lnx-row") + '">' + row2 + "</div>";
+    if (papers) html += '<div class="lnx-row" style="margin-top:10px"><a data-lnx="papers" href="' + esc(papers) + '"><small>Real exam questions, with mark schemes</small>📝 Past paper questions on this topic</a></div>';
 
     // 3. the whole course
     var hub = "../../lessons/" + group + ".html";
@@ -278,11 +282,17 @@
     watchExits();
     var fin = document.querySelector(".screen.final");
     if (!fin || fin.querySelector(".lnx") || !ctx) return;
+    var pp = fetch("../../past-papers/lesson-links.json")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) { return (m && m[group] && m[group][ctx.topic]) || null; })
+      .catch(function () { return null; });
     fetch("../quizzes/lesson-next/" + group + ".json")
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
+      .then(function (d) { return pp.then(function (u) { return [d, u]; }); })
+      .then(function (du) {
+        var d = du[0];
         if (!d) return;
-        build(fin, d, ctx.topic);
+        build(fin, d, ctx.topic, du[1]);
         // measured mission minutes (5th field = 1) for the welcome chips, rail and strip; progress.js may not have run yet
         try {
           var rows = d.m && d.m[ctx.topic];

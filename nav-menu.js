@@ -18,6 +18,11 @@
    first used, so it never adds weight to a page load.
    Remembers the last level / subject / board in localStorage ("nm-pick").
    Plausible: "Nav menu: open" {view}, "Nav menu: open lesson" {course, topic, view}.
+   Past Papers (Dec 2026): adds a "Past Papers" item after Mini-lessons on every page with the header (pages
+   built by tools/past-papers/build-past-papers.py already have it). Hovering it shows every past papers course,
+   GCSE and A-Level side by side, subject → exam-board chips → that course's by-topic page; on a mini-lesson
+   page the lesson's own course is marked. Data: /past-papers/menu.json (written by the same tool), fetched only
+   when the menu is first used. Plausible: "Papers menu: open" {view}, "Papers menu: open course" {course, view}.
    Installed by tools/nav-menu-rollout.py (one <script> tag per header page; --undo removes it). */
 (function () {
   "use strict";
@@ -146,6 +151,27 @@
     R + "a.nm-rv span{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:800}" +
     R + ".nm-rv-note{margin-top:16px;font-size:14px;font-weight:600;line-height:1.5;color:var(--text-secondary);max-width:640px}" +
     "@media (max-width:820px){" + R + ".nm-body{height:auto}" + R + ".nm-rv-grid{grid-template-columns:1fr;gap:8px}" + R + ".nm-rv-note{font-size:13.5px}}";
+
+  var Q = "nav .nav-links .nm-ppanel ";
+  var QCSS =
+    Q + ".nm-pp-top{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--border)}" +
+    Q + ".nm-pp-top h3{font-family:var(--fd,inherit);font-size:18px;font-weight:600;margin:0}" +
+    Q + ".nm-pp-top p{margin:0;font-size:14px;font-weight:600;color:var(--text-secondary);flex:1 1 320px}" +
+    Q + ".nm-pp-cols{display:grid;grid-template-columns:1fr 1fr;gap:22px 34px;max-width:980px}" +
+    Q + ".nm-pp-cols h4{font-family:var(--fd,inherit);font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px}" +
+    Q + ".nm-pp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:10px}" +
+    Q + ".nm-pp-row:hover{background:var(--accent-soft)}" +
+    "html.sl " + Q + ".nm-pp-row:hover{background:#fff1c2}" +
+    Q + ".nm-pp-row b{font-size:15px;font-weight:700}" +
+    Q + ".nm-pp-bds{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}" +
+    Q + "a.nm-pp{display:inline-flex!important;align-items:baseline;gap:6px;width:auto!important;padding:4px 12px!important;border:1.5px solid var(--border-accent)!important;border-radius:999px;" +
+      "background:var(--bg-card)!important;color:var(--text-primary)!important;font-size:13.5px!important;font-weight:800!important;text-decoration:none}" +
+    Q + "a.nm-pp small{font-size:11.5px;font-weight:700;color:var(--text-muted)}" +
+    Q + "a.nm-pp:hover," + Q + "a.nm-pp:focus-visible{background:var(--text-primary)!important;color:var(--bg-card)!important}" +
+    Q + "a.nm-pp:hover small," + Q + "a.nm-pp:focus-visible small{color:inherit}" +
+    Q + "a.nm-pp[aria-current]{box-shadow:inset 0 0 0 2px var(--accent)}" +
+    "@media (max-width:820px){" + Q + ".nm-pp-top{display:none}" + Q + ".nm-pp-cols{grid-template-columns:1fr;gap:12px}" +
+      Q + ".nm-pp-row{flex-direction:column;align-items:flex-start;gap:6px;padding:8px 4px}" + Q + ".nm-pp-bds{justify-content:flex-start}" + Q + "a.nm-pp{padding:7px 13px!important;font-size:14.5px!important}}";
 
   // Shared open/close behaviour for a header item with a panel: hover on desktop, first tap opens on touch
   // screens (a second tap follows the link), ArrowDown opens and Escape closes, and inside the phone drawer
@@ -626,14 +652,78 @@
     });
   }
 
+  /* ---- Past Papers menu: GCSE and A-Level side by side, subject → exam-board chips → that course's page ---- */
+  var PP_LEVELS = [["GCSE", "GCSE"], ["A-level", "A-Level"]];
+  function initPapers() {
+    var link = findLink(/^\/past-papers\/(index\.html)?$/);
+    if (!link) {   // pages built before the section existed: add the item after Mini-lessons
+      var ml = findLink(/(^|\/)lessons\.html$/);
+      if (!ml) return;
+      var nli = document.createElement("li");
+      nli.innerHTML = '<a href="/past-papers/">Past Papers</a>';
+      ml.closest("li").parentNode.insertBefore(nli, ml.closest("li").nextSibling);
+      link = nli.firstChild;
+    }
+    if (/^\/past-papers\//.test(location.pathname)) link.classList.add("active");
+    var li = link.closest("li"), list = null, loading = null, opened = false;
+    var panel = document.createElement("div");
+    panel.id = "nm-papers";
+    panel.className = "nm-panel nm-ppanel";
+    panel.hidden = true;
+    panel.setAttribute("aria-label", "Past papers by course");
+    panel.innerHTML = '<div class="nm-panel-bridge"></div><div class="nm-inner"><div class="nm-pp-top"><h3>Past papers by topic</h3>' +
+      '<p>Every question from the official papers, sorted by specification topic, opening at the right page, with its mark scheme.</p>' +
+      '</div><div data-nm-pp aria-live="polite"><p class="nm-hint">Loading…</p></div></div>';
+    li.appendChild(panel);
+    var box = panel.querySelector("[data-nm-pp]");
+    function ensure() {
+      if (!loading) loading = fetch("/past-papers/menu.json").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (m) { list = m; }).catch(function (e) { loading = null; throw e; });
+      return loading;
+    }
+    function render() {
+      var here = location.pathname, mine = window.__nmCourse || "";
+      box.innerHTML = '<div class="nm-pp-cols">' + PP_LEVELS.map(function (lv) {
+        var subs = [];
+        list.forEach(function (e) { if (e.l === lv[0] && subs.indexOf(e.s) < 0) subs.push(e.s); });
+        if (!subs.length) return "";
+        return "<div><h4>" + lv[1] + "</h4>" + subs.map(function (s) {
+          return '<div class="nm-pp-row"><b>' + esc(s) + '</b><span class="nm-pp-bds">' + list.filter(function (e) { return e.l === lv[0] && e.s === s; }).map(function (e) {
+            var key = e.u.split("/").filter(Boolean).slice(1).join("-");   // /past-papers/gcse/physics/aqa/ → gcse-physics-aqa
+            var cur = here === e.u || (mine && mine === (e.s.toLowerCase().replace(/ /g, "-") + "-" + e.l.toLowerCase() + "-" + e.b.toLowerCase()));
+            return '<a class="nm-pp" href="' + esc(e.u) + '" data-k="' + esc(key) + '"' + (cur ? ' aria-current="page"' : "") + ' title="' +
+              esc(e.q.toLocaleString("en-GB") + " questions from " + e.p + " papers") + '">' + esc(e.b) + "<small>" + esc(e.spec.split(" ")[0]) + "</small></a>";
+          }).join("") + "</span></div>";
+        }).join("") + "</div>";
+      }).join("") + '</div><a class="nm-all" style="display:inline-block;margin:14px 0 0 0" href="/past-papers/">All past papers →</a>';
+    }
+    wire(li, link, panel, {
+      onHover: function () { ensure().catch(function () {}); },
+      onOpen: function (focusFirst) {
+        ensure().then(function () {
+          render();
+          if (focusFirst) { var f = panel.querySelector("a.nm-pp"); if (f) f.focus(); }
+        }).catch(function () {
+          box.innerHTML = '<p class="nm-hint">Couldn’t load the list. <a href="/past-papers/">Open Past Papers →</a></p>';
+        });
+        if (!opened) { opened = true; track("Papers menu: open", { view: mobile() ? "mobile" : "desktop" }); }
+      }
+    });
+    panel.addEventListener("click", function (e) {
+      var a = e.target.closest("a.nm-pp");
+      if (a) track("Papers menu: open course", { course: a.getAttribute("data-k"), view: mobile() ? "mobile" : "desktop" });
+    });
+  }
+
   function init() {
     if (document.getElementById("nm-css")) return;
     var styleEl = document.createElement("style");
     styleEl.id = "nm-css";
     // html.lh = a mini-lesson page with the header added by classcraft/quizzes/lesson-header.js: same menu colours as html.sl
-    styleEl.textContent = (CSS + GCSS + RCSS).replace(/html\.sl /g, ":is(html.sl,html.lh) ");
+    styleEl.textContent = (CSS + GCSS + RCSS + QCSS).replace(/html\.sl /g, ":is(html.sl,html.lh) ");
     document.head.appendChild(styleEl);
     initLessons();
+    initPapers();
     initGames();
     initRevision();
   }

@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""ocr_pipeline.py — builds a Past Papers data file for one OCR qualification.
+
+OCR question papers number questions "16" with parts "(a)", "(i)" on their own lines and marks "[3]";
+mark schemes are text tables "Question | Answer | Marks | Guidance" with "16 (a) (i)". OCR mark schemes
+carry no specification references, so every part is left untagged here (topics are added afterwards).
+
+Checks per paper (all must pass, or the paper is By year only):
+  - part marks add up to the cover's "The total mark for this paper is N";
+  - every part's label is found on its QP page; every part has a mark-scheme page whose text shows
+    its label in the Question column.
+"""
+import argparse, json, os, re, subprocess, collections, html
+ap = argparse.ArgumentParser()
+ap.add_argument("--course", required=True); ap.add_argument("--code", required=True)
+ap.add_argument("--url", required=True); ap.add_argument("--spec", required=True)
+ap.add_argument("--work", required=True); ap.add_argument("--out", required=True); ap.add_argument("--built", default="")
+A = ap.parse_args()
+os.makedirs(f"{A.work}/pdf", exist_ok=True); os.makedirs(f"{A.work}/txt", exist_ok=True)
+UA = ["-A", "Mozilla/5.0"]
+def curl(url, path): subprocess.run(["curl", "-sL", "--retry", "3", "-m", "170", *UA, "-o", path, url], check=True)
+
+# 1. catalogue: OCR's assessment page, grouped "2024 - June series" > "Foundation tier" > files with unit codes
+curl(A.url, f"{A.work}/resources.html")
+s = open(f"{A.work}/resources.html").read()
+items = []; series = sub = None
+for m in re.finditer(r'<h4 id="[^"]*" class="level-(\d)[^"]*"[^>]*><span>([^<]+)</span>|<a href="([^"]+\.pdf)"[^>]*>([^<]+)</a>\s*<span class="unit-code">([^<]*)</span>', s):
+    if m.group(1):
+        t = html.unescape(m.group(2)).strip()
+        if m.group(1) == "2": series, sub = t, None
+        elif m.group(1) == "3": sub = t
+    else:
+        u = m.group(3); u = "https://www.ocr.org.uk" + u if u.startswith("/") else u
+        items.append(dict(series=series, sub=sub or "", url=u, title=html.unescape(m.group(4)).strip(), unit=m.group(5).strip()))
+cat = collections.defaultdict(dict)
+for it in items:
+    sm = re.match(r"(\d{4}) - (June|November) series", it["series"] or "")
+    um = re.fullmatch(A.code + r"/(\d\d)", it["unit"])
+    if not sm or not um: continue
+    t = it["title"].lower()
+    if re.search(r"erratum|correction|modified|insert|data sheet|resource|pre-release|transcript", t): continue
+    kind = "QP" if t.startswith("question paper") else "MS" if t.startswith("mark scheme") else "WRE" if t.startswith("examiners") else None
+    if not kind: continue
+    tier = "Foundation" if "foundation" in it["sub"].lower() else "Higher" if "higher" in it["sub"].lower() else ""
+    key = (f"{sm.group(2)} {sm.group(1)}", int(um.group(1)), tier)
+    cat[key].setdefault(kind, it["url"])
+papers = []
+for (series, comp, tier), v in sorted(cat.items()):
+    if "QP" not in v: continue
+    pid = f"{series.replace(' ', '')}_{comp:02d}"
+    papers.append(dict(id=pid, series=series, paper=str(comp), comp="", label=f"{comp}{tier[:1]}" if tier else str(comp), tier=tier, **v))
+print(len(papers), "papers on OCR's page")
+
+# 2. download + text
+for p in papers:
+    for t in ("QP", "MS"):
+        if t not in p: continue
+        pdf, txt = f"{A.work}/pdf/{p['id']}_{t}.pdf", f"{A.work}/txt/{p['id']}_{t}.txt"
+        if not os.path.exists(pdf) or subprocess.run(["pdfinfo", pdf], capture_output=True).returncode: curl(p[t], pdf)
+        subprocess.run(["pdftotext", "-layout", pdf, txt], check=True)
+
+def cid(q, a=None, r=None): return f"{int(q):02d}" + (f"({a})" if a else "") + (f"({r})" if r else "")
+ROMAN = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}
+# 3. split QPs: "16 This question…", "(a) …", "(i) …", marks "[3]" at the end of a line
+# a question may open with a number ("12 4.8 dm3 of air…"); only the next question number in sequence is accepted
+QN = re.compile(r"^\s{0,3}(\d{1,2})\*?(?:\s{1,8}(?=[A-Z(*‘“]|\d)|\s*$)")
+PT = re.compile(r"^\s{0,8}(?:(\d{1,2})\s+)?\*?\(([a-z]|i{2,3}|iv|vi{0,3}|ix)\)(?:\s*\(([ivx]{1,4})\))?\*?(?=\s|$)")
+MK = re.compile(r"\[(\d{1,2})\]\s*$")
+def split_qp(path):
+    pages = open(path).read().split("\f"); parts = []; cur = None; q = 0; a = None
+    for pi, pg in enumerate(pages, 1):
+        if pi == 1: continue
+        for line in pg.split("\n"):
+            pm = PT.match(line); qm = QN.match(line)
+            if not pm and a:
+                rm = re.match(r"^\s{0,18}\((i{1,3}|iv|vi{0,3}|ix|x)\)(?=\s|$)", line)
+                if rm and not any(p["id"] == cid(q, a, rm.group(1)) for p in parts):
+                    nid = cid(q, a, rm.group(1))
+                    cur = dict(id=nid, q=f"{q:02d}", page=pi, marks=None); parts.append(cur)
+                    mk = MK.search(line)
+                    if mk: cur["marks"] = (cur["marks"] or 0) + int(mk.group(1))
+                    continue
+            nid = None
+            if pm:
+                qq = int(pm.group(1)) if pm.group(1) else q
+                if pm.group(1) and qq not in (q, q + 1): pm = None
+            if pm:
+                x, r = pm.group(2), pm.group(3)
+                nxt_letter = "a" if (not a or qq != q) else chr(ord(a) + 1)
+                if x in ROMAN and not r and a and qq == q and x != nxt_letter:
+                    nid = cid(qq, a, x)            # "(ii)" under the current letter
+                elif x == nxt_letter or (x == a and r):
+                    a = x; nid = cid(qq, x, r)
+                else:
+                    nid = None                     # "(m)", "(cm)": a unit or label, not a part
+                if nid: q = qq
+            elif qm and int(qm.group(1)) == q + 1:
+                q = int(qm.group(1)); a = None; nid = cid(q)
+            if nid and not any(p["id"] == nid for p in parts):
+                cur = dict(id=nid, q=f"{int(nid[:2]):02d}", page=pi, marks=None); parts.append(cur)
+            mk = MK.search(line)
+            if mk and cur is not None:
+                cur["marks"] = (cur["marks"] or 0) + int(mk.group(1))
+    # headers followed by their own sub-parts, with no marks of their own, are intros
+    out = []
+    for i, p in enumerate(parts):
+        kids = [x for x in parts if x["id"] != p["id"] and x["id"].startswith(p["id"])]
+        if kids and not p["marks"]: continue
+        out.append(p)
+    return out
+
+# 4. mark schemes: text lines in the Question column ("18   (a)   (i)", "16   a    i", "(ii)", "(b)")
+LET = r"(?:[a-z]|i{2,3}|iv|vi{0,3}|ix)"
+MSL = re.compile(r"^\s{0,12}(\d{1,2})?\*?(?=\s)\s{0,12}\*?(\(" + LET + r"\)|" + LET + r"(?=\s{2,}))?\*?\s{0,8}(\([ivx]{1,4}\)|[ivx]{1,4}(?=\s{2,}))?(?=\s)")
+SEEN = set()
+def ms_pages(path, parts):
+    SEEN.clear()
+    valid = {p["id"] for p in parts}; page = {}; q = 0; a = None; started = False
+    for pi, pg in enumerate(open(path).read().split("\f"), 1):
+        for line in pg.split("\n"):
+            if re.match(r"^\s*Question\s+Answer", line): started = True; continue
+            if not started: continue
+            m = MSL.match(line)
+            if not m or not (m.group(1) or m.group(2) or m.group(3)): continue
+            if m.group(1):
+                n = int(m.group(1))
+                if n not in (q, q + 1): continue          # a number in the answer column
+                if n != q: a = None
+                q = n
+            if not q: continue
+            g2 = m.group(2).strip("()") if m.group(2) else None
+            g3 = m.group(3).strip("()") if m.group(3) else None
+            if g2:
+                if g2 in ROMAN and not g3 and a and g2 != "i" and g2 != chr(ord(a) + 1): k = cid(q, a, g2)
+                else: a = g2; k = cid(q, g2, g3)
+            elif g3: k = cid(q, a, g3) if a else cid(q, None, None)
+            else: k = cid(q)
+            SEEN.add(k)
+            if k in valid: page.setdefault(k, pi)
+            # a one-part question the mark scheme labels "(a)", or a header row for a question
+            if k not in valid and cid(q) in valid: page.setdefault(cid(q), pi)
+    return page
+
+spec = json.load(open(A.spec))
+def triage(parts, probs):
+    """Decide what a failed paper can still contribute to the topic index.
+    A marks total that does not match the cover means the split itself is unreliable: the whole paper stays out.
+    Otherwise only the parts named in a problem are dropped (the whole question, when the mark scheme
+    shows a part the question-paper split did not find, because a neighbouring part may have absorbed it)."""
+    if any(m.startswith("marks add") for m in probs) or not parts: return None, []
+    bad, badq = set(), set()
+    for m in probs:
+        if m.startswith("mark scheme has "): badq.add(m.split()[3][:2])
+        else: bad.add(m.split()[0])
+    keep = [x for x in parts if x["id"] not in bad and x["id"][:2] not in badq]
+    dropped = sorted({x["id"] for x in parts} - {x["id"] for x in keep})
+    return keep, dropped
+all_parts, failed = [], []
+partial = []
+for p in papers:
+    if "MS" not in p: continue
+    parts = split_qp(f"{A.work}/txt/{p['id']}_QP.txt")
+    page = ms_pages(f"{A.work}/txt/{p['id']}_MS.txt", parts)
+    qp = open(f"{A.work}/txt/{p['id']}_QP.txt").read().split("\f")
+    probs = []
+    total = sum(x["marks"] or 0 for x in parts)
+    mx = re.search(r"total mark for this paper is (\d+)", qp[0])
+    target = int(mx.group(1)) if mx else None
+    if target is None or total != target: probs.append(f"marks add to {total}, cover says {target}")
+    for x in parts:
+        if not x["marks"]: probs.append(f"{x['id']} has no mark")
+        if not page.get(x["id"]): probs.append(f"{x['id']} has no MS page")
+    ids = {x["id"] for x in parts}
+    for k in sorted(SEEN):
+        if k not in ids and not any(i.startswith(k) for i in ids) and not (len(k) == 2 and False):
+            probs.append(f"mark scheme has {k}, question paper split does not")
+    if probs:
+        keep, dropped = triage(parts, probs)
+        if keep is None or not keep:
+            failed.append((p["id"], probs[:5])); continue
+        partial.append((p["id"], dropped, probs[:5])); p["partial"] = dropped; parts = keep
+    for x in parts:
+        all_parts.append(dict(paper=p["id"], id=x["id"], marks=x["marks"], page=x["page"], ms_page=page[x["id"]], spec=[]))
+units = [dict(n=u["n"], subs=u["subs"], **{k: u[k] for k in ("num", "part", "lesson") if k in u}) for u in spec["units"]]
+data = dict(course=A.course, level=spec["levelDisplay"], subject=spec["subjectDisplay"], board=spec["boardDisplay"],
+            spec=spec["specCode"], unit_prefix="", source=A.url, tagging="", built=A.built, units=units, papers=papers, parts=all_parts)
+json.dump(data, open(A.out, "w"), separators=(",", ":"))
+print(f"{len(all_parts)} parts from {len({x['paper'] for x in all_parts})} papers")
+for f in failed: print("LEFT OUT of topic index:", f)
+for f in partial: print("PARTIAL (parts dropped):", f[0], f[1], f[2])
