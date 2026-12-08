@@ -1331,6 +1331,8 @@
     makeRope();
     warmUp();               // pre-settle so replay opens calm, not mid-drop
     mountGame();
+    try { if (!document.documentElement.classList.contains('reel-mode')) Arcade.playMode && Arcade.playMode(true); } catch (e) {}
+    fitPhone();             // phone fit again: the end card had brought the header back
     setState('idle');
     updateDropBtn();        // mountGame ran while state was still 'ended' — re-enable now
     startLoop();
@@ -1725,6 +1727,31 @@
   makeRope();
   warmUp();                // pre-settle ~2s so the machine opens calm, not mid-drop
   mountGame();
+  /* Phone fit (Dec 2026): the cabinet sat at 64vh under the full header, so
+     DROP and the ◀ ▶ buttons landed below the fold on every phone (800–872 px
+     on a 390×844 screen, 687–759 px on 375×667) and players had to scroll
+     mid-game (and on a 1280×800 laptop DROP sat at 760–832 px). Play mode now
+     collapses the header as in the other cabinets, and the cabinet shrinks
+     (never below 300 px on phones, 380 px elsewhere) so the control deck fits
+     on screen. Reel mode is unchanged. */
+  function fitPhone() {
+    try {
+      const wrap = document.getElementById('cab-wrap');
+      const deck = document.querySelector('.claw-deck');
+      if (!wrap || !deck || !wrap.isConnected) return;
+      if (document.documentElement.classList.contains('reel-mode')) return;
+      wrap.style.height = '';
+      const phone = !!(Arcade.isPhone && Arcade.isPhone());
+      const top = wrap.getBoundingClientRect().top + window.scrollY;
+      const avail = window.innerHeight - top - deck.getBoundingClientRect().height - 14;
+      if (avail < wrap.getBoundingClientRect().height) wrap.style.height = Math.max(phone ? 300 : 380, Math.round(avail)) + 'px';
+      fit();
+    } catch (e) { /* layout help must never break the game */ }
+  }
+  try { if (!document.documentElement.classList.contains('reel-mode')) Arcade.playMode && Arcade.playMode(true); } catch (e) {}
+  fitPhone();
+  requestAnimationFrame(fitPhone);
+  window.addEventListener('resize', fitPhone);
   setState('idle');
   updateDropBtn();         // ensure DROP is live from the very first frame
   // Reel mode: keep the canvas sized to the portrait stage as the cabinet flexes.
