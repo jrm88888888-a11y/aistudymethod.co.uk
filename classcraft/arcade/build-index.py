@@ -73,6 +73,40 @@ for sx in subs:
                 if t.get('s') and tt_deep(t['s']):
                     t['tt'] = 1; tt_count += 1
 
+# Higher or Lower flag (Dec 2026): t.hl = 1 when the topic's own spec has at
+# least one numerical the game can use — the same test as toCard0 in
+# quizzes/higher-lower.html (keep the two in step). Without one the game page
+# shows "Numbers in production"; a random sample of 80 topics found that on
+# 26 of them, while the lobby still showed the cabinet as playable.
+def js_number(a):
+    if isinstance(a, bool): return 1.0 if a else 0.0
+    if a is None: return 0.0
+    if isinstance(a, (int, float)): return float(a)
+    t = str(a).strip()
+    if t == '': return 0.0
+    try:
+        if re.fullmatch(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?', t): return float(t)
+        if re.fullmatch(r'0[xX][0-9a-fA-F]+', t): return float(int(t, 16))
+    except Exception: pass
+    return float('nan')
+def hl_ready(stem):
+    try: sp = json.load(open(os.path.join('..', 'adventures', '_specs', stem + '.json')))
+    except Exception: return False
+    for n in sp.get('numericals') or []:
+        if not isinstance(n, dict) or not isinstance(n.get('q'), str) or not n['q'].strip(): continue
+        v = js_number(n.get('answer'))
+        if v != v or v in (float('inf'), float('-inf')): continue
+        if 0.01 <= abs(v) <= 1e9: return True
+    return False
+hl_count = 0
+for sx in subs:
+    for l in sx.get('levels', []):
+        for b in l.get('boards', []):
+            for t in b.get('topics', []):
+                t.pop('hl', None)
+                if t.get('s') and hl_ready(t['s']):
+                    t['hl'] = 1; hl_count += 1
+
 os.makedirs('subjects', exist_ok=True)
 os.makedirs('legacy', exist_ok=True)
 W = lambda p, o: open(p, 'w').write(json.dumps(o, separators=(',', ':')))
@@ -118,6 +152,7 @@ kb = lambda p: os.path.getsize(p) / 1024
 print("boot.js      %7.1f kB   subject list + %d days of TODAY (%d..%d)" % (kb('boot.js'), DAYS, day0, day0 + DAYS - 1))
 print("flat.json    %7.1f kB   %d playable topics" % (kb('flat.json'), len(quick)))
 print("two truths   %d topics deep enough (tt=1)" % tt_count)
+print("higher/lower %d topics with usable numbers (hl=1)" % hl_count)
 print("subjects/    %3d files  median %.1f kB" % (len(subs), sorted(kb('subjects/%s.json' % x['id']) for x in subs)[len(subs)//2]))
 print("legacy/      %3d files  median %.1f kB" % (len(legacy), sorted(kb('legacy/%s.json' % k.replace('|','__')) for k in legacy)[len(legacy)//2]))
 print()
