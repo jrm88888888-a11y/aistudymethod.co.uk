@@ -1895,6 +1895,106 @@
     return out;
   };
 
+  /* RUN EVENTS (Dec 2026) — three Plausible custom events so completion rate
+     and replay rate can be compared across every engine (quiz cabinets, vocab
+     games and the legacy templates all load this file):
+       'Arcade run: start'   first answer of a run: the first sfx.correct /
+                             sfx.wrong since page load or since the last end
+                             card (drills excluded)
+       'Arcade run: end'     the end card of a run that started
+       'Arcade: play again'  the end card's (or the drill's) Play again
+     Props: game (page slug; legacy template pages by type, e.g.
+     legacy-mob-quiz), level, entry (lobby / quick-play / revise / lesson /
+     vocab-hub / external / direct / other); on end also rank (S–D) and an
+     accuracy band. Banded props only, no free text. Telemetry never breaks a
+     game: every call is wrapped. */
+  (function runEvents() {
+    // Game pages only: the lobby loads this file too (its RESET button plays
+    // the "wrong" sound, which must not count as a run).
+    if (!/\/classcraft\/(quizzes\/|vocab-hub\/game-|games\/)/.test(location.pathname)) return;
+    let started = false;
+    function send(name, props) {
+      try { if (typeof window.plausible === 'function') window.plausible(name, { props: props }); } catch (e) {}
+    }
+    const GAME = (function () {
+      try {
+        const base = (location.pathname.split('/').pop() || '').replace(/\.html$/, '').replace(/^game-/, '');
+        if (/\/classcraft\/games\//.test(location.pathname)) {
+          const m = base.match(/(mob-quiz|verify|memory|sort|timeline|diagram|quiz\d?)$/);
+          return 'legacy-' + (m ? m[1] : 'other');
+        }
+        return base || 'unknown';
+      } catch (e) { return 'unknown'; }
+    })();
+    const LEVEL = (function () {
+      try {
+        const q = new URLSearchParams(location.search);
+        let vm = '';   // vocab games: the level is in the seeded meta ("Biology GCSE")
+        try { vm = (JSON.parse(sessionStorage.getItem('vocabMeta') || '{}') || {}).subject || ''; } catch (e) {}
+        const s = ((q.get('spec') || '') + ' ' + (q.get('level') || '') + ' ' + location.pathname + ' ' + vm).toLowerCase();
+        const m = s.match(/(?:^|[-_\/ ])(ks3|igcse|gcse|a-level|alevel|ibdp|ib|ap)(?=[-_.\/ ]|$)/);
+        if (!m) return 'unknown';
+        return { alevel: 'a-level', ib: 'ibdp', igcse: 'gcse' }[m[1]] || m[1];
+      } catch (e) { return 'unknown'; }
+    })();
+    const ENTRY = (function () {
+      try {
+        // Quick Play marks its own launch (arcade.html) — the referrer alone
+        // can't tell it from a hand-picked cabinet.
+        const qp = sessionStorage.getItem('aism-qp');
+        if (qp) { sessionStorage.removeItem('aism-qp'); if (qp === GAME) return 'quick-play'; }
+      } catch (e) {}
+      try {
+        if (!document.referrer) return 'direct';
+        const r = new URL(document.referrer);
+        if (r.host !== location.host) return 'external';
+        const p = r.pathname;
+        if (/\/classcraft\/arcade\.html$/.test(p)) return 'lobby';
+        if (/^\/revise\//.test(p) || /-revision-games\.html$/.test(p)) return 'revise';
+        if (/\/classcraft\/adventures\//.test(p) || /^\/lessons/.test(p)) return 'lesson';
+        if (/\/vocab-hub\//.test(p)) return 'vocab-hub';
+        return 'other';
+      } catch (e) { return 'other'; }
+    })();
+    function props(extra) { return Object.assign({ game: GAME, level: LEVEL, entry: ENTRY }, extra || {}); }
+    function accBand(pct) {
+      if (typeof pct !== 'number' || !isFinite(pct)) return 'n/a';
+      return pct < 40 ? '<40%' : pct < 60 ? '40-59%' : pct < 80 ? '60-79%' : pct < 95 ? '80-94%' : '95%+';
+    }
+    ['correct', 'wrong'].forEach(function (k) {
+      const f = Arcade.sfx && Arcade.sfx[k];
+      if (typeof f !== 'function') return;
+      Arcade.sfx[k] = function () {
+        try {
+          if (!started && !document.body.classList.contains('ar-drilling')) {
+            started = true;
+            send('Arcade run: start', props());
+          }
+        } catch (e) {}
+        return f.apply(this, arguments);
+      };
+    });
+    const _rec = Arcade.renderEndCard;
+    Arcade.renderEndCard = function (container, opts) {
+      try {
+        opts = opts || {};
+        if (started) {
+          started = false;
+          let rank = 'n/a';
+          try { if (typeof opts.pct === 'number') rank = Arcade.grade(opts.pct).letter; } catch (e) {}
+          send('Arcade run: end', props({ rank: rank, accuracy: accBand(opts.pct) }));
+        }
+        if (typeof opts.onAgain === 'function' && !opts.onAgain._runEv) {
+          const again = opts.onAgain;
+          const w = function () { send('Arcade: play again', props()); return again.apply(this, arguments); };
+          w._runEv = true;
+          opts = Object.assign({}, opts, { onAgain: w });
+        }
+      } catch (e) {}
+      return _rec.call(this, container, opts);
+    };
+  })();
+
   /* NEXT CABINET (Oct 2026) — on the six legacy template pages
      (/classcraft/games/*.html), whose only exit used to be "More games" to
      the whole catalogue, the end card offers two sibling games from the same
