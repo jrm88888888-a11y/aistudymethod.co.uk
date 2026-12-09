@@ -29,7 +29,7 @@ ap.add_argument("--catalogue", default="catalogue.json"); ap.add_argument("--pre
 A = ap.parse_args()
 
 TOTQ = re.compile(r"\(Total for [Qq]uestion (\d+) (?:is|=) ?(\d+) marks?\)")   # maths "is", sciences "="
-TOTP = re.compile(r"TOTAL FOR PAPER (?:IS|=) (\d+) MARKS")
+TOTP = re.compile(r"TOTAL FOR (?:PAPER|STATISTICS|MECHANICS) (?:IS|=) (\d+) MARKS")
 QH = re.compile(r"^\s*(\d{1,2})(?:\s+\(([a-z])\))?(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")
 PT = re.compile(r"^\s*\*?\s*\(([a-z])\)(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")   # "*(c)": levels-marked extended response
 RM = re.compile(r"^\s*\*?\s*\((i{1,3}|iv|v|vi)\)(?:\s|$)")
@@ -63,13 +63,13 @@ def split_qp(path):
             t = TOTP.search(line)
             if t: ptotal = int(t.group(1)); continue
             if not line.strip(): continue
-            m = re.match(r"^\s*" + str(q) + r"(?:\s+\(([a-z])\))?(?:\s+\((i{1,3}|iv|v|vi)\))?(?:\s|$)", line)
+            m = re.match(r"^\s*\*?\s?" + str(q) + r"(?:\s+\(([a-z])\))?(?:\s+\((i{1,3}|iv|v|vi)\))?(?:\s|$)", line)
             if m and not numseen and not (not m.group(1) and line.strip() == str(q) and is_pageno(pg, line)):
                 qpage = pi; numseen = True
                 if m.group(1) == "a":
                     a = "a"; cur = dict(id=pid(q, "a", m.group(2)), q=q, page=pi, marks=None); parts.append(cur)
                 continue
-            if qpage is None and not numseen and not SKIP.match(line) and not re.match(r"^\s*(Answer ALL|Write your answers|You must write down|You must show)", line):
+            if qpage is None and not numseen and not SKIP.match(line) and not BAR.match(line) and not re.search(r"\*P\d{5}[A-Z]\d+\*", line) and not re.match(r"^\s*(Answer ALL|Write your answers|You must write down|You must show)", line):
                 qpage = pi      # the question's stem starts before its number is printed in this text order
             m = PT.match(line)
             if m and (a is None and m.group(1) == "a" or a and len(a) == 1 and ord(m.group(1)) == ord(a) + 1):
@@ -110,7 +110,7 @@ def split_qp(path):
     parts.sort(key=lambda p: (p["q"], p["id"]))
     return parts, totals, ptotal
 
-MSQ = re.compile(r"^\s{0,4}(\d{1,2})(?:\s*\(([a-z])\)|\s+([a-z])(?=\s))?(?:\s*\((i{1,3}|iv|v|vi)\)|\s+(i{1,3}|iv|v|vi)(?=\s))?(?=\s|$)")
+MSQ = re.compile(r"^\s{0,8}(\d{1,2})(?:\s*\(([a-z])\)|\s+([a-z])(?=\s))?(?:\s*\((i{1,3}|iv|v|vi)\)|\s+(i{1,3}|iv|v|vi)(?=\s))?(?=\s|$)")
 MSP = re.compile(r"^\s{0,10}(?:\(([a-z])\)|([a-z])(?=\s{2,}))(?:\s*\((i{1,3}|iv|v|vi)\)|\s+(i{1,3}|iv|v|vi)(?=\s{2,}))?(?=\s|$)")
 MSR = re.compile(r"^\s{0,14}\(?(i{1,3}|iv|v|vi)\)?(?=\s{2,})")
 
@@ -128,7 +128,7 @@ def ms_pages_full(path, nq):
     t = re.search(r"_\d[BCP]?([FH])_MS", path); tier = t.group(1) if t else None   # Foundation or Higher paper
     for pi, pg in enumerate(pages, 1):
         if not started:     # skip the general guidance; the tables start at the first "Question … Answer" header
-            if not re.search(r"(?m)Question\s+(?:number\s+)?Answer|Question\s*\n\s*number|^\s*Answer\s.*\bMark\b", pg): continue
+            if not re.search(r"(?m)Question\s+(?:number\s+)?Answer|Question\s*\n\s*number|^\s*Answer\s.*\bMark\b|^\s*Acceptable [Aa]nswers?\b|Question\s+Acceptable|Question\s*\n(?:[^\n]*\n)?\s*Number", pg): continue
             started = True
         for line in pg.split("\n"):
             m = MSF.match(line)
@@ -150,7 +150,7 @@ def ms_pages_full(path, nq):
                     q = n; seen.setdefault(pid(q), pi); seen.setdefault(pid(q, la), pi)
                     if ro: seen.setdefault(pid(q, la, ro), pi)
                     continue
-            m = re.match(r"^\s{0,4}\*?(\d{1,2})(?=\s{2,}|\s*$)", line)
+            m = re.match(r"^\s{0,4}\*?(\d{1,2})\*?(?=\s{2,}|\s*$)", line)
             if m and int(m.group(1)) == q + 1 and q + 1 <= nq: q += 1; seen.setdefault(pid(q), pi)
     return seen, pages
 
@@ -158,7 +158,7 @@ def ms_pages(path, nq):
     """first MS page for each question and part, reading the Question column in order"""
     pages = open(path).read().split("\f"); seen = {}; q = 0; a = None
     for pi, pg in enumerate(pages, 1):
-        if not re.search(r"Question\s+(?:\S+\s+){0,2}Answer|Question\s+Working\s+Answer", pg): continue   # only the mark-scheme tables
+        if not re.search(r"Question\s+(?:\S+\s+){0,2}Answer|Question\s+Working\s+Answer|Question\s+Scheme\s", pg): continue   # only the mark-scheme tables
         for line in pg.split("\n"):
             m = MSQ.match(line)
             if m:
@@ -221,7 +221,7 @@ for p in cat:
     if badq:
         dropped = [x["id"] for x in parts if x["id"][:2] in badq]
         parts = [x for x in parts if x["id"][:2] not in badq]; p["partial"] = dropped
-        partial.append((p["id"], badq))
+        partial.append((p["id"], badq, probs[:3] if os.environ.get("PPDEBUG") else ""))
     for x in parts:
         out_parts.append(dict(paper=p["id"], id=x["id"], marks=x["marks"], page=x["page"], ms_page=x["ms_page"], spec=[],
                               **({"marks_how": x["marks_how"]} if x.get("marks_how") else {}), **({"ms_how": x["ms_how"]} if x.get("ms_how") else {})))

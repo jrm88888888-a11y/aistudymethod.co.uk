@@ -15,6 +15,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--course", required=True); ap.add_argument("--code", required=True)
 ap.add_argument("--url", required=True); ap.add_argument("--spec", required=True)
 ap.add_argument("--work", required=True); ap.add_argument("--out", required=True); ap.add_argument("--built", default="")
+ap.add_argument("--strict-labels", action="store_true", help="maths: ignore (x), (k), (v)… in mark-scheme working unless they follow the previous label in sequence")
+ap.add_argument("--roman-top", action="store_true", help="first-series papers that number parts (i), (ii) directly under the question")
 ap.add_argument("--max-part", type=int, default=6, help="largest mark one part can carry (6 for OCR GCSE sciences)")
 A = ap.parse_args()
 os.makedirs(f"{A.work}/pdf", exist_ok=True); os.makedirs(f"{A.work}/txt", exist_ok=True)
@@ -68,13 +70,22 @@ QN = re.compile(r"^\s{0,3}(\d{1,2})\*?(?:\s{1,8}(?=[A-Z(*‘“]|\d)|\s*$)")
 PT = re.compile(r"^\s{0,8}(?:(\d{1,2})\s+)?\*?\(([a-z]|i{2,3}|iv|vi{0,3}|ix)\)(?:\s*\(([ivx]{1,4})\))?\*?(?=\s|$)")
 MK = re.compile(r"\[(\d{1,2})\]\s*$")
 def split_qp(path):
-    pages = open(path).read().split("\f"); parts = []; cur = None; q = 0; a = None
+    pages = open(path).read().split("\f"); parts = []; cur = None; q = 0; a = None; rt = {}
     for pi, pg in enumerate(pages, 1):
         if pi == 1: continue
-        for line in pg.split("\n"):
+        lines = pg.split("\n")
+        for li, line in enumerate(lines):
             pm = PT.match(line); qm = QN.match(line)
+            # "(a) Express 3x 2 …" with the question number pushed onto a later line by a superscript: "1      [3]"
+            if pm and not pm.group(1) and pm.group(2) == "a" and (q == 0 or a):
+                for j in range(li + 1, min(li + 4, len(lines))):
+                    nm = re.match(r"^(\s{0,3})(\d{1,2})(?=\s|$)", lines[j])
+                    if nm and int(nm.group(2)) == q + 1 and not PT.match(lines[j]) and re.fullmatch(r"\s*(?:\[\d{1,2}\])?\s*", lines[j][nm.end():]):
+                        lines[j] = nm.group(1) + " " * len(nm.group(2)) + lines[j][nm.end():]
+                        line = re.sub(r"^\s{0,8}", lambda z: f"{q + 1} ", line, count=1); pm = PT.match(line); qm = None
+                        break
             if not pm and a:
-                rm = re.match(r"^\s{0,18}\((i{1,3}|iv|vi{0,3}|ix|x)\)(?=\s|$)", line)
+                rm = re.match(r"^\s{0,18}\*?\((i{1,3}|iv|vi{0,3}|ix|x)\)\*?(?=\s|$)", line)
                 if rm and not any(p["id"] == cid(q, a, rm.group(1)) for p in parts):
                     nid = cid(q, a, rm.group(1))
                     cur = dict(id=nid, q=f"{q:02d}", page=pi, marks=None); parts.append(cur)
@@ -85,6 +96,15 @@ def split_qp(path):
             if pm:
                 qq = int(pm.group(1)) if pm.group(1) else q
                 if pm.group(1) and qq not in (q, q + 1): pm = None
+            RLs = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"]
+            if pm and A.roman_top and not pm.group(3):
+                qq2 = int(pm.group(1)) if pm.group(1) else q; x = pm.group(2)
+                if x == "i" and (qq2 != q or not a):
+                    q = qq2; a = None; rt[q] = "i"; nid = cid(q, "i"); pm = None
+                elif qq2 == q and q in rt and x in RLs and RLs.index(x) == RLs.index(rt[q]) + 1:
+                    rt[q] = x; nid = cid(q, x); pm = None
+                elif qq2 == q and q in rt:
+                    pm = None                       # "(a)" inside an "(i)" part: kept with that part
             if pm:
                 x, r = pm.group(2), pm.group(3)
                 nxt_letter = "a" if (not a or qq != q) else chr(ord(a) + 1)
@@ -95,6 +115,7 @@ def split_qp(path):
                 else:
                     nid = None                     # "(m)", "(cm)": a unit or label, not a part
                 if nid: q = qq
+            elif nid: pass
             elif qm and int(qm.group(1)) == q + 1:
                 q = int(qm.group(1)); a = None; nid = cid(q)
             if nid and not any(p["id"] == nid for p in parts):
@@ -112,11 +133,11 @@ def split_qp(path):
 
 # 4. mark schemes: text lines in the Question column ("18   (a)   (i)", "16   a    i", "(ii)", "(b)")
 LET = r"(?:[a-z]|i{2,3}|iv|vi{0,3}|ix)"
-MSL = re.compile(r"^\s{0,12}(?:\*?(\d{1,2})\*?(?=\s)|\*(?=\s))?\s{0,12}\*?(\(" + LET + r"\)|" + LET + r"(?=\s{2,}))?\*?\s{0,8}(\([ivx]{1,4}\)|[ivx]{1,4}(?=\s{2,}))?(?=\s)")
+MSL = re.compile(r"^\s{0,12}(?:\*?(\d{1,2})\*?(?=\s|$|\()|\*(?=\s))?\s{0,12}\*?(\(" + LET + r"\)|" + LET + r"(?=\s{2,}))?\*?\s{0,8}(\([ivx]{1,4}\)|[ivx]{1,4}(?=\s{2,}))?\*?(?=\s|$)")
 SEEN = set(); MSSPLIT = set()
 def ms_pages(path, parts):
     SEEN.clear(); MSSPLIT.clear()
-    valid = {p["id"] for p in parts}; page = {}; q = 0; a = None; started = False
+    valid = {p["id"] for p in parts}; page = {}; q = 0; a = None; r = None; started = False
     for pi, pg in enumerate(open(path).read().split("\f"), 1):
         lines = pg.split("\n")
         for li, line in enumerate(lines):
@@ -127,10 +148,13 @@ def ms_pages(path, parts):
                 w = re.match(r"^\s{0,12}(\d)(?=\s|$)", lines[nx]) if nx is not None else None
                 if w and int(v.group(2) + w.group(1)) in (q, q + 1):
                     line = v.group(1) + v.group(2) + w.group(1) + line[v.end():]; lines[nx] = re.sub(r"^(\s*)\d", r"\1 ", lines[nx])
-            if re.match(r"^\s*Question\s+Answer", line): started = True; continue
+            if re.match(r"^\s*Question\s+(?:Answer|Key)", line): started = True; continue
             if not started: continue
+            # a multiple-choice key row, however far it is indented: "             7         A                 1"
+            if re.match(r"^\s{0,24}\d{1,2}\s{2,}[A-D]\s{2,}1(?:\s|$)", line): line = line.lstrip()
             m = MSL.match(line)
             if not m or not (m.group(1) or m.group(2) or m.group(3)): continue
+            q0 = q
             if m.group(1):
                 n = int(m.group(1))
                 if n not in (q, q + 1): continue          # a number in the answer column
@@ -139,6 +163,28 @@ def ms_pages(path, parts):
             if not q: continue
             g2 = m.group(2).strip("()") if m.group(2) else None
             g3 = m.group(3).strip("()") if m.group(3) else None
+            if A.roman_top and cid(q, "i") in valid:
+                RL = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"]
+                rom = g3 if g3 else g2
+                if m.group(1) and int(m.group(1)) != q0: r = None
+                if rom not in RL:
+                    if not m.group(1): continue
+                    k = cid(q)
+                else:
+                    if not (rom == "i" or (r in RL and RL.index(r) + 1 < len(RL) and rom in (r, RL[RL.index(r) + 1]))): continue
+                    r = rom; k = cid(q, rom)
+                SEEN.add(k)
+                if k in valid: page.setdefault(k, pi)
+                continue
+            if A.strict_labels:
+                RL = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"]
+                if m.group(1) and int(m.group(1)) != q0: r = None
+                rom = g3 if g3 else (g2 if g2 in ROMAN and a and g2 != "i" and g2 != chr(ord(a) + 1) else None)
+                let = g2 if g2 and g2 != rom else None
+                if let and not (let == "a" or (a and let in (a, chr(ord(a) + 1)))): continue
+                if rom and not (rom == "i" or (r in RL and RL.index(r) + 1 < len(RL) and rom in (r, RL[RL.index(r) + 1]))): continue
+                if let and let != a: r = None
+                if rom: r = rom
             if g2:
                 if g2 in ROMAN and not g3 and a and g2 != "i" and g2 != chr(ord(a) + 1): k = cid(q, a, g2)
                 else: a = g2; k = cid(q, g2, g3)
@@ -182,7 +228,7 @@ for p in papers:
     qp = open(f"{A.work}/txt/{p['id']}_QP.txt").read().split("\f")
     probs = []
     total = sum(x["marks"] or 0 for x in parts)
-    mx = re.search(r"total mark for this paper is (\d+)", qp[0])
+    mx = re.search(r"total (?:mark|number of marks) for this paper is (\d+)", qp[0])
     target = int(mx.group(1)) if mx else None
     if target is None or total != target: probs.append(f"marks add to {total}, cover says {target}")
     for x in parts:
