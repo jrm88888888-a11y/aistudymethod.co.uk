@@ -29,8 +29,8 @@ ap.add_argument("--maths-al", action="store_true", help="A level maths mark sche
 ap.add_argument("--catalogue", default="catalogue.json"); ap.add_argument("--prefix", default="")   # txt/<prefix><id>_QP.txt
 A = ap.parse_args()
 
-TOTQ = re.compile(r"\(Total for [Qq]uestion (\d+) (?:is|=) ?(\d+) marks?\)")   # maths "is", sciences "="
-TOTP = re.compile(r"TOTAL FOR (?:PAPER|STATISTICS|MECHANICS) (?:IS|=) (\d+) MARKS")
+TOTQ = re.compile(r"\(?Total for [Qq]uestion (\d+)\s*(?:is|=)\s*(\d+) marks?\)")   # maths "is", sciences "="
+TOTP = re.compile(r"TOTAL FOR (?:PAPER|STATISTICS|MECHANICS) (?:IS|=) (\d+) MARKS", re.I)
 QH = re.compile(r"^\s*(\d{1,2})(?:\s+\(([a-z])\))?(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")
 PT = re.compile(r"^\s*\*?\s*\(([a-z])\)(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")   # "*(c)": levels-marked extended response
 RM = re.compile(r"^\s*\*?\s*\((i{1,3}|iv|v|vi)\)(?:\s|$)")
@@ -50,8 +50,14 @@ def split_qp(path):
     def is_pageno(pg, line):          # a lone number followed by the page's "*P…*" barcode is the page number
         ls = [x for x in pg.split("\n") if x.strip()]; i = ls.index(line)
         return any(BAR.match(x) for x in ls[i + 1:i + 3]) or any(BAR.match(x) for x in ls[max(0, i - 2):i])
+    # Pearson's reference pages before Section A ("FORMULAE AND STATISTICAL TABLES" and the critical-value tables that
+    # follow, e.g. 9PS0) hold no questions: skip them, so a question's stem is never placed on them
+    ref = set(); r0 = next((i for i, pg in enumerate(pages, 1) if "FORMULAE AND STATISTICAL TABLES" in pg), None)
+    if r0:
+        r1 = next((i for i, pg in enumerate(pages, 1) if i > r0 and re.search(r"SECTION A|Answer ALL questions", pg)), None)
+        if r1: ref = set(range(r0, r1))
     for pi, pg in enumerate(pages, 1):
-        if pi == 1: continue
+        if pi == 1 or pi in ref: continue
         for line in pg.split("\n"):
             line = re.sub(r"^(\s*)`", r"\1 ", line)     # stray backtick before a part label (1BI0 June 2022 1F Q7)
             line = re.sub(r"^(\s*\*?\s*)\(([a-z]) \)", r"\1(\2)", line)   # "(f )": the italic f is kerned apart in the text layer
@@ -129,7 +135,7 @@ def ms_pages_full(path, nq):
     t = re.search(r"_\d[BCP]?([FH])_MS", path); tier = t.group(1) if t else None   # Foundation or Higher paper
     for pi, pg in enumerate(pages, 1):
         if not started:     # skip the general guidance; the tables start at the first "Question … Answer" header
-            if not re.search(r"(?m)Question\s+(?:number\s+)?Answer|Question\s*\n\s*number|^\s*Answer\s.*\bMark\b|^\s*Acceptable [Aa]nswers?\b|Question\s+Acceptable|Question\s*\n(?:[^\n]*\n)?\s*Number", pg): continue
+            if not re.search(r"(?m)Question\s+(?:number\s+)?Answer|Question\s*\n\s*number|^\s*Answer\s.*\bMark\b|^\s*Acceptable [Aa]nswers?\b|Question\s+Acceptable|Question\s*\n(?:[^\n]*\n)?\s*Number|Question\s+Indicative\s+[Cc]ontent", pg): continue
             started = True
         for line in pg.split("\n"):
             m = MSF.match(line)
@@ -151,7 +157,7 @@ def ms_pages_full(path, nq):
                     q = n; seen.setdefault(pid(q), pi); seen.setdefault(pid(q, la), pi)
                     if ro: seen.setdefault(pid(q, la, ro), pi)
                     continue
-            m = re.match(r"^\s{0,4}\*?(\d{1,2})\*?(?=\s{2,}|\s*$)", line)
+            m = re.match(r"^\s{0,8}\*?(\d{1,2})\*?(?=\s{2,}|\s*$)", line)
             if m and int(m.group(1)) == q + 1 and q + 1 <= nq: q += 1; seen.setdefault(pid(q), pi)
     return seen, pages
 
@@ -221,6 +227,26 @@ def ms_pages_maths(path, nq, parts=None):
         k = t + 1
     return seen, pages
 
+SECT = re.compile(r"TOTAL FOR SECTION ([A-D]):?(?: OPTION (\d))?\s*(?:IS|=)\s*(\d+) MARKS", re.I)
+def option_totals_ok(path, totals, ptotal):
+    """Papers with optional sections (e.g. 9PS0 Paper 2: Section A plus one of three options in Section B).
+    Each section's (or option's) questions must add to its printed total, and Section A plus any one
+    option must equal the paper total. Returns None when the paper has no options."""
+    text = open(path).read()
+    if not re.search(r"TOTAL FOR SECTION [A-D]:? OPTION \d", text, re.I): return None
+    blocks, cur = [], []
+    for line in text.split("\n"):
+        t = TOTQ.search(line)
+        if t: cur.append(int(t.group(1)))
+        s2 = SECT.search(line)
+        if s2: blocks.append((s2.group(1), s2.group(2), int(s2.group(3)), cur)); cur = []
+    if not blocks or cur: return False
+    compulsory = sum(b[2] for b in blocks if not b[1])
+    opts = [b for b in blocks if b[1]]
+    if any(sum(totals.get(q, 0) for q in b[3]) != b[2] for b in blocks): return False
+    if len({b[2] for b in opts}) != 1: return False
+    return ptotal == compulsory + opts[0][2] and sum(totals.values()) == compulsory + sum(b[2] for b in opts)
+
 cat = json.load(open(os.path.join(A.work, A.catalogue)))
 out_parts, failed, report, partial = [], [], [], []
 for p in cat:
@@ -229,7 +255,9 @@ for p in cat:
     nq = max(totals) if totals else 0
     if sorted(totals) != list(range(1, nq + 1)): probs.append(f"question totals not 1..{nq}: {sorted(totals)}")
     if sorted({x['q'] for x in parts}) != list(range(1, nq + 1)): probs.append("questions in split not 1..N")
-    if ptotal is None or sum(totals.values()) != ptotal: probs.append(f"question totals add to {sum(totals.values())}, paper says {ptotal}")
+    oo = option_totals_ok(f"{A.work}/txt/{A.prefix}{p['id']}_QPL.txt", totals, ptotal)
+    if oo is False: probs.append("section/option totals do not add up")
+    elif oo is None and (ptotal is None or sum(totals.values()) != ptotal): probs.append(f"question totals add to {sum(totals.values())}, paper says {ptotal}")
     for qq, tot in totals.items():
         s = sum(x["marks"] or 0 for x in parts if x["q"] == qq)
         if s != tot or any(x["marks"] is None for x in parts if x["q"] == qq): probs.append(f"Q{qq} parts add to {s}, printed total {tot}")
@@ -251,7 +279,7 @@ for p in cat:
                     if re.search(r"Indicative content|Level\s+Mark\s+Descriptor", t) or lab.replace("(", r"\s?\(").replace(")", r"\)") and re.search(lab.replace("(", r"\s?\(").replace(")", r"\)"), t):
                         x["ms_page"], x["ms_how"] = pg, "levels page"; break
         if not x["ms_page"]: probs.append(f"{x['id']} has no MS page")
-        elif not re.search(r"(?m)^\s{0,%d}\*?(?:Qu\s+)?" % (16 if A.maths_al else 4) + str(x["q"]) + r"(\s|\(|[a-h]|$)", "\n".join(mpages[x["ms_page"] - 1 - k] for k in range(0, min(4, x["ms_page"])))):
+        elif not re.search(r"(?m)^\s{0,%d}\*?(?:Qu\s+)?" % (16 if A.maths_al else 8) + str(x["q"]) + r"(\s|\(|[a-h]|$)", "\n".join(mpages[x["ms_page"] - 1 - k] for k in range(0, min(4, x["ms_page"])))):
             probs.append(f"{x['id']} question number not on MS p{x['ms_page']} or the 3 pages before")
     # marks that don't add up, or questions missing from the split, keep the whole paper out of the topic index;
     # a question whose mark-scheme rows can't be found is dropped on its own (the rest of the paper still counts)

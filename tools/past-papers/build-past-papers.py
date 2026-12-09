@@ -59,8 +59,8 @@ def build(path, root="."):
         if k == "key-ideas": return "Key ideas (models, theories and working scientifically)"
         if any(x[1] == k for x in UNITS):
             has_subs = next(x for x in UNITS if x[1] == k)[3]
-            return f"{k} {NAMES[k]}" + (" (whole topic)" if has_subs else "")
-        return f"{k} {NAMES[k]}"
+            return (f"{k} " if not re.match(r"[a-z]", k) else "") + NAMES[k] + (" (whole topic)" if has_subs else "")
+        return (f"{k} " if not re.match(r"[a-z]", k) else "") + NAMES[k]   # our own lowercase keys (not the board's codes) show as names only
     rows = {}
     byp = OrderedDict()
     for p in d["parts"]:
@@ -152,7 +152,7 @@ def build(path, root="."):
         side="".join(side), main="".join(main), yhead=yhead, yrows=yrows, course=esc(d["course"]),
         source=esc(d["source"]), nseries=len([s for s in series if not s.startswith("Sample")]),
         total_rows=total_rows, built=esc(d["built"]), tierbar=TIERBAR if has_tiers else "",
-        tagnote=("Topics were assigned by Velvet Study from each question, using " + esc(d["board"]) + "’s specification numbering, because " + esc(d["board"]) + "’s mark schemes for this course do not list them."
+        tagnote=("Topics were assigned by Velvet Study from each question, using " + esc(d.get("tag_basis") or (d["board"] + "’s specification numbering")) + ", because " + esc(d["board"]) + "’s mark schemes for this course do not list them."
                  + (" Every tag was then checked by a second, independent tagging, and disagreements were settled against the specification." if "checked" in d.get("tagging", "") else "")
                  if "Velvet Study" in d.get("tagging", "") else "Topics come from the specification references printed in " + esc(d["board"]) + "’s own mark schemes."))
     out = os.path.join(root, slug.strip("/"), "index.html")
