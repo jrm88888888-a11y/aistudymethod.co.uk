@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""edexcel_pipeline.py — Pearson Edexcel GCSE papers (Mathematics 1MA1, Sciences 1BI0/1CH0/1PH0/1SC0): split every question paper into
+question parts, find each part's mark-scheme page, and check the split.
+
+Pearson's file list is built in the browser, so the catalogue (one entry per paper: id, series, paper, tier,
+label, QP, MS, WRE) is collected from the past-papers page and saved as catalogue.json in the work folder.
+
+  python3 edexcel_pipeline.py --work /tmp/ed-1MA1 --out out-maths-gcse-edexcel.json
+  python3 edexcel_pipeline.py --work /tmp/ed-sci --catalogue catalogue-bi0.json --prefix bi0_ --out out-biology-gcse-edexcel.json
+
+Work folder: catalogue.json, pdf/<id>_QP.pdf, pdf/<id>_MS.pdf, txt/<id>_QP.txt (pdftotext, raw order),
+txt/<id>_MS.txt (pdftotext -layout).
+
+Question papers: questions are "7", "7 (a)", parts "(b)", "(b) (i)", "(ii)"; part marks are printed as "(3)" on a
+line of their own; every question ends "(Total for Question 7 is 5 marks)" and the paper "TOTAL FOR PAPER IS 80
+MARKS". A question with no parts takes its total. Page numbers print as a lone number before the "*P…*" barcode.
+
+Checks per paper (a paper failing any check goes to "By year" only):
+  - parts of each question add to the printed question total; questions add to the printed paper total;
+  - questions run 1, 2, 3 … with none missing;
+  - every part has a mark-scheme page, and its question number is on that page.
+"""
+import argparse, json, re, os, subprocess, collections
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--work", required=True); ap.add_argument("--out", required=True)
+ap.add_argument("--full-ms", action="store_true", help="mark-scheme rows carry the full question number (sciences)")
+ap.add_argument("--catalogue", default="catalogue.json"); ap.add_argument("--prefix", default="")   # txt/<prefix><id>_QP.txt
+A = ap.parse_args()
+
+TOTQ = re.compile(r"\(Total for [Qq]uestion (\d+) (?:is|=) ?(\d+) marks?\)")   # maths "is", sciences "="
+TOTP = re.compile(r"TOTAL FOR PAPER (?:IS|=) (\d+) MARKS")
+QH = re.compile(r"^\s*(\d{1,2})(?:\s+\(([a-z])\))?(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")
+PT = re.compile(r"^\s*\*?\s*\(([a-z])\)(?:\s*\((i{1,3}|iv|v|vi)\))?(?:\s|$)")   # "*(c)": levels-marked extended response
+RM = re.compile(r"^\s*\*?\s*\((i{1,3}|iv|v|vi)\)(?:\s|$)")
+MK = re.compile(r"(?:^|\s{3,}|\.)\((\d{1,2})\)\s*$")
+BAR = re.compile(r"^\s*\*P\d")
+
+def pid(q, a=None, r=None): return f"{q:02d}" + (f"({a})" if a else "") + (f"({r})" if r else "")
+
+SKIP = re.compile(r"^\s*(\*P\d.*\*|Turn over|DO NOT WRITE.*|BLANK PAGE|[.\s]+|\d{1,2})\s*$")
+
+def split_qp(path):
+    """Questions are the blocks between "(Total for Question N …)" lines. Inside a block, parts start at "(a)",
+    "(b)" … or "(i)", "(ii)" … at the start of a line (in order), and part marks are "(n)" lines."""
+    pages = open(path).read().split("\f")
+    parts, totals, ptotal = [], {}, None
+    q, a, cur, qpage, numseen, item2 = 1, None, None, None, False, False
+    def is_pageno(pg, line):          # a lone number followed by the page's "*P…*" barcode is the page number
+        ls = [x for x in pg.split("\n") if x.strip()]; i = ls.index(line)
+        return any(BAR.match(x) for x in ls[i + 1:i + 3]) or any(BAR.match(x) for x in ls[max(0, i - 2):i])
+    for pi, pg in enumerate(pages, 1):
+        if pi == 1: continue
+        for line in pg.split("\n"):
+            line = re.sub(r"^(\s*)`", r"\1 ", line)     # stray backtick before a part label (1BI0 June 2022 1F Q7)
+            line = re.sub(r"^(\s*\*?\s*)\(([a-z]) \)", r"\1(\2)", line)   # "(f )": the italic f is kerned apart in the text layer
+            line = re.sub(r"\s{3,}DO NOT WRITE IN THIS AREA.*$", "", line)    # margin text run into a mark line
+            t = TOTQ.search(line)
+            if t:
+                n = int(t.group(1)); totals[n] = int(t.group(2))
+                if not any(p["q"] == n for p in parts): parts.append(dict(id=pid(n), q=n, page=qpage or pi, marks=None))
+                q, a, cur, qpage, numseen = n + 1, None, None, None, False; continue
+            t = TOTP.search(line)
+            if t: ptotal = int(t.group(1)); continue
+            if not line.strip(): continue
+            m = re.match(r"^\s*" + str(q) + r"(?:\s+\(([a-z])\))?(?:\s+\((i{1,3}|iv|v|vi)\))?(?:\s|$)", line)
+            if m and not numseen and not (not m.group(1) and line.strip() == str(q) and is_pageno(pg, line)):
+                qpage = pi; numseen = True
+                if m.group(1) == "a":
+                    a = "a"; cur = dict(id=pid(q, "a", m.group(2)), q=q, page=pi, marks=None); parts.append(cur)
+                continue
+            if qpage is None and not numseen and not SKIP.match(line) and not re.match(r"^\s*(Answer ALL|Write your answers|You must write down|You must show)", line):
+                qpage = pi      # the question's stem starts before its number is printed in this text order
+            m = PT.match(line)
+            if m and (a is None and m.group(1) == "a" or a and len(a) == 1 and ord(m.group(1)) == ord(a) + 1):
+                a = m.group(1); cur = dict(id=pid(q, a, m.group(2)), q=q, page=pi, marks=None); parts.append(cur); continue
+            m = RM.match(line)
+            # "(i)" straight after the stem with no letter: Pearson printed no "(a)" on the question paper
+            # (1BI0 November 2021 2H Q1) but the mark scheme numbers it "1(a)(i)"; the course data shows it as 1(i)
+            if m and a is None and numseen and m.group(1) == "i" and not any(p["q"] == q for p in parts):
+                a = "a"; cur = dict(id=pid(q, "a", "i"), q=q, page=pi, marks=None, label_how="(a) inferred"); parts.append(cur); continue
+            # "(a) … (2)" then "(i) …", "(ii) …": the mark came first, so these are gaps inside one fill-in part
+            if m and a and parts and parts[-1]["id"] == pid(q, a) and parts[-1]["marks"] is not None: continue
+            if m and a and not any(p["id"] == pid(q, a, m.group(1)) for p in parts):
+                if parts and parts[-1]["id"] == pid(q, a) and parts[-1]["marks"] is None: parts.pop()
+                cur = dict(id=pid(q, a, m.group(1)), q=q, page=pi, marks=None); parts.append(cur); continue
+            m = MK.search(line)   # a mark printed after an equation or answer line, e.g. "mass × increase in temperature   (2)"
+            if m and cur is not None and cur["q"] == q and cur["marks"] is None: cur["marks"] = int(m.group(1))
+            # numbered items inside one part, each with its own mark: "1. State why … (1)", "2. State why … (1)"
+            elif m and cur is not None and cur["q"] == q and item2: cur["marks"] += int(m.group(1))
+            item2 = bool(re.match(r"^\s*[2-9]\.\s+[A-Z]", line)) or (item2 and not m)
+    # sub-parts printed with one shared mark, e.g. "(a)(i) … (ii) … (3)": one row for the letter
+    groups = collections.OrderedDict()
+    for p in parts:
+        mm = re.match(r"(\d\d\([a-z]\))\([ivx]+\)$", p["id"])
+        if mm: groups.setdefault((p["q"], mm.group(1)), []).append(p)
+    for (qq, base), ps in groups.items():
+        if any(p["marks"] is None for p in ps):
+            m = dict(id=base, q=qq, page=ps[0]["page"], marks=sum(p["marks"] or 0 for p in ps) or None)
+            i = parts.index(ps[0]); parts[:] = [p for p in parts if p not in ps]; parts.insert(i, m)
+    for qq, tot in totals.items():
+        ps = [p for p in parts if p["q"] == qq]
+        if len(ps) > 1: parts[:] = [p for p in parts if not (p["q"] == qq and p["id"] == pid(qq))]
+        ps = [p for p in parts if p["q"] == qq]
+        if len(ps) == 1 and ps[0]["marks"] is None: ps[0]["marks"] = tot
+        # one part's mark unreadable (printed split round an equation, e.g. "(" … "3)"): the printed total minus the rest
+        none = [p for p in ps if p["marks"] is None]
+        if len(ps) > 1 and len(none) == 1 and tot - sum(p["marks"] for p in ps if p["marks"]) > 0:
+            none[0]["marks"] = tot - sum(p["marks"] for p in ps if p["marks"]); none[0]["marks_how"] = "by difference"
+    parts.sort(key=lambda p: (p["q"], p["id"]))
+    return parts, totals, ptotal
+
+MSQ = re.compile(r"^\s{0,4}(\d{1,2})(?:\s*\(([a-z])\)|\s+([a-z])(?=\s))?(?:\s*\((i{1,3}|iv|v|vi)\)|\s+(i{1,3}|iv|v|vi)(?=\s))?(?=\s|$)")
+MSP = re.compile(r"^\s{0,10}(?:\(([a-z])\)|([a-z])(?=\s{2,}))(?:\s*\((i{1,3}|iv|v|vi)\)|\s+(i{1,3}|iv|v|vi)(?=\s{2,}))?(?=\s|$)")
+MSR = re.compile(r"^\s{0,14}\(?(i{1,3}|iv|v|vi)\)?(?=\s{2,})")
+
+# "1(a)(i)", "1 (a)(ii)", "*7(c)", "7(c)*", "3(C)(H)", "2(ai)(H)", and "(b)(i)" continuing the current question
+MSF = re.compile(r"^\s{0,4}\*?\s?(\d{1,2})?\s?\(([a-zA-Z])\s?(i{1,3}|iv|v|vi)?\)\s?(?:\((i{1,3}|iv|v|vi)\))?\*?(?:\s?\(H\))?(?=\s|$)")
+
+# looser labels in some 2020-21 science mark schemes: "1 ai", "3bii", "2a (ii)", "10 bi (F)", "2(aiii) (H)", "5b"
+MSX = re.compile(r"^\s{0,4}\*?\s?(\d{1,2})\s?\(?\s?([a-h])\s?\)?\s?\(?\s?(i{1,3}|iv|v|vi)?\s?\)?\s?(?:\((F|H)\))?(?=\s|$)")
+
+def ms_pages_full(path, nq):
+    """Sciences: every row of the mark scheme's Question column carries the full number, e.g. "1(a)(i)",
+    "1 (a)(ii)", "*7(c)"; a part-less question is a bare number. Rows are read in order; a row is accepted
+    when its question number is the current one or the next."""
+    pages = open(path).read().split("\f"); seen = {}; q = 0; started = False
+    t = re.search(r"_\d[BCP]?([FH])_MS", path); tier = t.group(1) if t else None   # Foundation or Higher paper
+    for pi, pg in enumerate(pages, 1):
+        if not started:     # skip the general guidance; the tables start at the first "Question … Answer" header
+            if not re.search(r"(?m)Question\s+(?:number\s+)?Answer|Question\s*\n\s*number|^\s*Answer\s.*\bMark\b", pg): continue
+            started = True
+        for line in pg.split("\n"):
+            m = MSF.match(line)
+            if m and re.search(r"\(F\)", line[:20]) and tier == "H" or m and re.search(r"\(H\)", line[:20]) and tier == "F": continue
+            if not m:
+                x = MSX.match(line)
+                if x and not (x.group(4) and tier and x.group(4) != tier):
+                    n = int(x.group(1)); la, ro = x.group(2), x.group(3)
+                    if n in (q, q + 1) and n <= nq:
+                        q = n; seen.setdefault(pid(q), pi); seen.setdefault(pid(q, la), pi)
+                        if ro: seen.setdefault(pid(q, la, ro), pi)
+                    continue
+            if m:
+                n = int(m.group(1)) if m.group(1) else q
+                la, ro = m.group(2).lower(), m.group(3) or m.group(4)
+                if not ro:      # "4 (c) iv", "4 (b) i": the roman numeral printed without brackets
+                    r2 = re.match(r"\s?(i{1,3}|iv|v|vi)(?=\s|$)", line[m.end():]); ro = r2.group(1) if r2 else None
+                if n and n in (q, q + 1) and n <= nq and not (not m.group(1) and la in "iv" and not ro and len(la) == 1 and la != "i" and False):
+                    q = n; seen.setdefault(pid(q), pi); seen.setdefault(pid(q, la), pi)
+                    if ro: seen.setdefault(pid(q, la, ro), pi)
+                    continue
+            m = re.match(r"^\s{0,4}\*?(\d{1,2})(?=\s{2,}|\s*$)", line)
+            if m and int(m.group(1)) == q + 1 and q + 1 <= nq: q += 1; seen.setdefault(pid(q), pi)
+    return seen, pages
+
+def ms_pages(path, nq):
+    """first MS page for each question and part, reading the Question column in order"""
+    pages = open(path).read().split("\f"); seen = {}; q = 0; a = None
+    for pi, pg in enumerate(pages, 1):
+        if not re.search(r"Question\s+(?:\S+\s+){0,2}Answer|Question\s+Working\s+Answer", pg): continue   # only the mark-scheme tables
+        for line in pg.split("\n"):
+            m = MSQ.match(line)
+            if m:
+                n, la, ro = int(m.group(1)), m.group(2) or m.group(3), m.group(4) or m.group(5)
+                if (n == q + 1 or (n == q and la)) and n <= nq:
+                    q = n; a = la; seen.setdefault(pid(q), pi)
+                    if a: seen.setdefault(pid(q, a), pi)
+                    if a and ro: seen.setdefault(pid(q, a, ro), pi)
+                    continue
+            if not q: continue
+            m = MSP.match(line)
+            if m:
+                la, ro = m.group(1) or m.group(2), m.group(3) or m.group(4)
+                if la not in ("i", "v", "x") and (a is None and la == "a" or a and ord(la) == ord(a) + 1):
+                    a = la; seen.setdefault(pid(q, a), pi)
+                    if ro: seen.setdefault(pid(q, a, ro), pi)
+                    continue
+            m = MSR.match(line)
+            if m and a: seen.setdefault(pid(q, a, m.group(1)), pi)
+    return seen, pages
+
+cat = json.load(open(os.path.join(A.work, A.catalogue)))
+out_parts, failed, report, partial = [], [], [], []
+for p in cat:
+    parts, totals, ptotal = split_qp(f"{A.work}/txt/{A.prefix}{p['id']}_QPL.txt")
+    probs = []
+    nq = max(totals) if totals else 0
+    if sorted(totals) != list(range(1, nq + 1)): probs.append(f"question totals not 1..{nq}: {sorted(totals)}")
+    if sorted({x['q'] for x in parts}) != list(range(1, nq + 1)): probs.append("questions in split not 1..N")
+    if ptotal is None or sum(totals.values()) != ptotal: probs.append(f"question totals add to {sum(totals.values())}, paper says {ptotal}")
+    for qq, tot in totals.items():
+        s = sum(x["marks"] or 0 for x in parts if x["q"] == qq)
+        if s != tot or any(x["marks"] is None for x in parts if x["q"] == qq): probs.append(f"Q{qq} parts add to {s}, printed total {tot}")
+    seen, mpages = (ms_pages_full if A.full_ms else ms_pages)(f"{A.work}/txt/{A.prefix}{p['id']}_MS.txt", nq)
+    for x in parts:
+        x["ms_page"] = seen.get(x["id"])
+        if not x["ms_page"]:
+            # the mark scheme lists the part under its parent row: (a)(i) under (a); the first part under the question row
+            mm = re.match(r"(\d\d)(?:\(([a-z])\))?(?:\(([ivx]+)\))?", x["id"]); qn, la, ro = mm.groups()
+            if ro and seen.get(f"{qn}({la})"): x["ms_page"], x["ms_how"] = seen[f"{qn}({la})"], "parent row"
+            elif (la in (None, "a")) and (ro in (None, "i")) and seen.get(qn): x["ms_page"], x["ms_how"] = seen[qn], "question row"
+        if not x["ms_page"] and A.full_ms:
+            prev = [y.get("ms_page") for y in parts if y["q"] == x["q"] and y["id"] < x["id"] and y.get("ms_page")]
+            nxt = seen.get(pid(x["q"] + 1)) or len(mpages)
+            lab = re.sub(r"^0", "", x["id"])
+            if prev:
+                for pg in range(max(prev), nxt + 1):
+                    t = mpages[pg - 1]
+                    if re.search(r"Indicative content|Level\s+Mark\s+Descriptor", t) or lab.replace("(", r"\s?\(").replace(")", r"\)") and re.search(lab.replace("(", r"\s?\(").replace(")", r"\)"), t):
+                        x["ms_page"], x["ms_how"] = pg, "levels page"; break
+        if not x["ms_page"]: probs.append(f"{x['id']} has no MS page")
+        elif not re.search(r"(?m)^\s{0,4}\*?" + str(x["q"]) + r"(\s|\(|[a-h]|$)", "\n".join(mpages[x["ms_page"] - 1 - k] for k in range(0, min(4, x["ms_page"])))):
+            probs.append(f"{x['id']} question number not on MS p{x['ms_page']} or the 3 pages before")
+    # marks that don't add up, or questions missing from the split, keep the whole paper out of the topic index;
+    # a question whose mark-scheme rows can't be found is dropped on its own (the rest of the paper still counts)
+    fatal = [m for m in probs if "MS" not in m]
+    if fatal:
+        failed.append((p["id"], probs[:6])); continue
+    badq = sorted({m[:2] for m in probs})
+    if badq:
+        dropped = [x["id"] for x in parts if x["id"][:2] in badq]
+        parts = [x for x in parts if x["id"][:2] not in badq]; p["partial"] = dropped
+        partial.append((p["id"], badq))
+    for x in parts:
+        out_parts.append(dict(paper=p["id"], id=x["id"], marks=x["marks"], page=x["page"], ms_page=x["ms_page"], spec=[],
+                              **({"marks_how": x["marks_how"]} if x.get("marks_how") else {}), **({"ms_how": x["ms_how"]} if x.get("ms_how") else {})))
+    report.append((p["id"], len(parts), ptotal))
+json.dump(dict(papers=cat, parts=out_parts), open(A.out, "w"), indent=0)
+print(f"{len(out_parts)} parts from {len(report)} of {len(cat)} papers")
+for f in failed: print("LEFT OUT:", f)
+for f in partial: print("PARTIAL (questions dropped):", f)

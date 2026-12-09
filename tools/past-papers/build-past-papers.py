@@ -81,7 +81,8 @@ def build(path, root="."):
         rows[k].sort(key=lambda r: (tuple(-x for x in SERIES_ORDER(papers[r["paper"]]["series"])), papers[r["paper"]].get("comp", ""), papers[r["paper"]]["paper"], papers[r["paper"]]["tier"], r["q"], r["parts"][0]))
 
     def part_label(r):
-        ps = [re.sub(r"^0(?=\d)", "", x) for x in r["parts"]] if d["subject"] in ("Mathematics", "Maths") else r["parts"]
+        # only AQA science papers print a leading zero ("0 3"); AQA maths, Edexcel and OCR print "3"
+        ps = [re.sub(r"^0(?=\d)", "", x) for x in r["parts"]] if d["subject"] in ("Mathematics", "Maths") or d["board"] != "AQA" else r["parts"]
         if len(ps) == 1: return ps[0]
         return f"{ps[0]}–{ps[-1]}"
 
