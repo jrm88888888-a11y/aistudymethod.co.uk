@@ -15,6 +15,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--course", required=True); ap.add_argument("--code", required=True)
 ap.add_argument("--url", required=True); ap.add_argument("--spec", required=True)
 ap.add_argument("--work", required=True); ap.add_argument("--out", required=True); ap.add_argument("--built", default="")
+ap.add_argument("--max-part", type=int, default=6, help="largest mark one part can carry (6 for OCR GCSE sciences)")
 A = ap.parse_args()
 os.makedirs(f"{A.work}/pdf", exist_ok=True); os.makedirs(f"{A.work}/txt", exist_ok=True)
 UA = ["-A", "Mozilla/5.0"]
@@ -35,7 +36,7 @@ for m in re.finditer(r'<h4 id="[^"]*" class="level-(\d)[^"]*"[^>]*><span>([^<]+)
 cat = collections.defaultdict(dict)
 for it in items:
     sm = re.match(r"(\d{4}) - (June|November) series", it["series"] or "")
-    um = re.fullmatch(A.code + r"/(\d\d)", it["unit"])
+    um = re.fullmatch(A.code + r"[/-](\d\d)", it["unit"])   # recent J250 question papers are coded "J250-01"
     if not sm or not um: continue
     t = it["title"].lower()
     if re.search(r"erratum|correction|modified|insert|data sheet|resource|pre-release|transcript", t): continue
@@ -111,13 +112,21 @@ def split_qp(path):
 
 # 4. mark schemes: text lines in the Question column ("18   (a)   (i)", "16   a    i", "(ii)", "(b)")
 LET = r"(?:[a-z]|i{2,3}|iv|vi{0,3}|ix)"
-MSL = re.compile(r"^\s{0,12}(\d{1,2})?\*?(?=\s)\s{0,12}\*?(\(" + LET + r"\)|" + LET + r"(?=\s{2,}))?\*?\s{0,8}(\([ivx]{1,4}\)|[ivx]{1,4}(?=\s{2,}))?(?=\s)")
-SEEN = set()
+MSL = re.compile(r"^\s{0,12}(?:\*?(\d{1,2})\*?(?=\s)|\*(?=\s))?\s{0,12}\*?(\(" + LET + r"\)|" + LET + r"(?=\s{2,}))?\*?\s{0,8}(\([ivx]{1,4}\)|[ivx]{1,4}(?=\s{2,}))?(?=\s)")
+SEEN = set(); MSSPLIT = set()
 def ms_pages(path, parts):
-    SEEN.clear()
+    SEEN.clear(); MSSPLIT.clear()
     valid = {p["id"] for p in parts}; page = {}; q = 0; a = None; started = False
     for pi, pg in enumerate(open(path).read().split("\f"), 1):
-        for line in pg.split("\n"):
+        lines = pg.split("\n")
+        for li, line in enumerate(lines):
+            # a two-digit number printed down a narrow column: "1   *  Please refer…" then "2   mark scheme…" is 12
+            v = re.match(r"^(\s{0,12})(\d)(?=\s)", line)
+            if v and started and int(v.group(2)) not in (q, q + 1):
+                nx = next((j for j in range(li + 1, min(li + 3, len(lines))) if lines[j].strip()), None)
+                w = re.match(r"^\s{0,12}(\d)(?=\s|$)", lines[nx]) if nx is not None else None
+                if w and int(v.group(2) + w.group(1)) in (q, q + 1):
+                    line = v.group(1) + v.group(2) + w.group(1) + line[v.end():]; lines[nx] = re.sub(r"^(\s*)\d", r"\1 ", lines[nx])
             if re.match(r"^\s*Question\s+Answer", line): started = True; continue
             if not started: continue
             m = MSL.match(line)
@@ -139,6 +148,8 @@ def ms_pages(path, parts):
             if k in valid: page.setdefault(k, pi)
             # a one-part question the mark scheme labels "(a)", or a header row for a question
             if k not in valid and cid(q) in valid: page.setdefault(cid(q), pi)
+            # the mark scheme splits a part the question paper prints whole: "11(a)(i)", "(ii)" for the paper's 11(a)
+            if k not in valid and g3 and a and cid(q, a) in valid: page.setdefault(cid(q, a), pi); MSSPLIT.add(cid(q, a))
     return page
 
 spec = json.load(open(A.spec))
@@ -152,6 +163,13 @@ def triage(parts, probs):
     for m in probs:
         if m.startswith("mark scheme has "): badq.add(m.split()[3][:2])
         else: bad.add(m.split()[0])
+    # a question missing from the split entirely: its text (and marks) ran into the question before it
+    have = {x["id"][:2] for x in parts}
+    for qq in list(badq):
+        if qq not in have and f"{int(qq) - 1:02d}" in have: badq.add(f"{int(qq) - 1:02d}")
+    # no single part is worth more than --max-part marks: a bigger one has absorbed a lost question
+    for x in parts:
+        if (x["marks"] or 0) > A.max_part: badq.add(x["id"][:2])
     keep = [x for x in parts if x["id"] not in bad and x["id"][:2] not in badq]
     dropped = sorted({x["id"] for x in parts} - {x["id"] for x in keep})
     return keep, dropped
@@ -169,10 +187,11 @@ for p in papers:
     if target is None or total != target: probs.append(f"marks add to {total}, cover says {target}")
     for x in parts:
         if not x["marks"]: probs.append(f"{x['id']} has no mark")
+        elif x["marks"] > A.max_part: probs.append(f"{x['id']} has {x['marks']} marks (more than any one part of this qualification)")
         if not page.get(x["id"]): probs.append(f"{x['id']} has no MS page")
     ids = {x["id"] for x in parts}
     for k in sorted(SEEN):
-        if k not in ids and not any(i.startswith(k) for i in ids) and not (len(k) == 2 and False):
+        if k not in ids and not any(i.startswith(k) for i in ids) and not (re.match(r"\d\d\([a-z]\)", k) and k[:5] in MSSPLIT):
             probs.append(f"mark scheme has {k}, question paper split does not")
     if probs:
         keep, dropped = triage(parts, probs)
@@ -180,7 +199,8 @@ for p in papers:
             failed.append((p["id"], probs[:5])); continue
         partial.append((p["id"], dropped, probs[:5])); p["partial"] = dropped; parts = keep
     for x in parts:
-        all_parts.append(dict(paper=p["id"], id=x["id"], marks=x["marks"], page=x["page"], ms_page=page[x["id"]], spec=[]))
+        all_parts.append(dict(paper=p["id"], id=x["id"], marks=x["marks"], page=x["page"], ms_page=page[x["id"]], spec=[],
+                              **({"ms_how": "mark scheme splits this part"} if x["id"] in MSSPLIT else {})))
 units = [dict(n=u["n"], subs=u["subs"], **{k: u[k] for k in ("num", "part", "lesson") if k in u}) for u in spec["units"]]
 data = dict(course=A.course, level=spec["levelDisplay"], subject=spec["subjectDisplay"], board=spec["boardDisplay"],
             spec=spec["specCode"], unit_prefix="", source=A.url, tagging="", built=A.built, units=units, papers=papers, parts=all_parts)
