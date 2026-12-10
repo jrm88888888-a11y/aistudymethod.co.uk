@@ -79,6 +79,12 @@ for p in pages():
         hub = os.path.join(os.path.dirname(p), m.group(1))
         if os.path.exists(hub) and os.path.basename(p) in open(hub, encoding="utf-8", errors="ignore").read():
             continue
+    # Lessons opened from a unit hub in revise/ (e.g. AP US History Period 8 → revise/ap-us-history-unit-8-…html):
+    # the back link may lead to that hub if the hub lists the lesson.
+    if m and re.fullmatch(r"\.\./\.\./revise/[^/\"]+\.html", m.group(1)):
+        hub = os.path.normpath(os.path.join(os.path.dirname(p), m.group(1)))
+        if os.path.exists(hub) and os.path.basename(p) in open(hub, encoding="utf-8", errors="ignore").read():
+            continue
     if m and not (re.search(r"subjects\.html\?(?:[^\"]*&(?:amp;)?)?subject=", m.group(1)) or m.group(1).endswith("-grammar-spine.html")
                   or (m.group(1).startswith("../../lessons/") and m.group(1).endswith(".html")
                       and os.path.basename(p).startswith(course_prefix(m.group(1)[len("../../lessons/"):-len(".html")]) + "-"))):
