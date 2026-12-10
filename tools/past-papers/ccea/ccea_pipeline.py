@@ -151,6 +151,13 @@ def label_step(state, line, ms=False):
     a numeral only as "i" or the next numeral. Anything else is answer text, a unit or a label."""
     q, a, r = state
     pm = PT.match(line); rm = RO.match(line); qm = (QNMS if ms or A.loose_qn else QN).match(line)
+    # GCSE Mathematics mark schemes print "10 b54 …": a question number at the margin, one space, then any answer
+    # (answer lines are indented, so a number in the first two columns is a label)
+    if not qm and ms and A.scheme == "maths": qm = re.match(r"^\s?(\d{1,2}) (?=\S)", line)
+    # GCSE Mathematics question papers: "   11 6% of pupils…" (a question may start with a number)
+    # and some pages are shifted right: "               2        The distance–time graph…"
+    if not qm and not ms and A.scheme == "maths":
+        qm = re.match(r"^\s{0,3}(\d{1,2}) (?=\S)", line) or re.match(r"^\s{0,32}(\d{1,2})\s+(?=[A-Z](?:[a-z]|\s))", line)
     if pm:
         n = int(pm.group(1)) if pm.group(1) else q
         if pm.group(1) and n != q + 1 and not (n == q and q): return None
@@ -177,6 +184,12 @@ def label_step(state, line, ms=False):
         return None
     if qm and int(qm.group(1)) == q + 1:
         state[:] = [q + 1, None, None]; return cid(q + 1)
+    # GCSE Mathematics mark schemes: a label lost in the text layer ("42x < 10" is "4" beside "2x < 10") would stop
+    # every later label; the next number at the margin is taken instead, and the lost question has no mark-scheme page
+    if ms and A.scheme == "maths" and q:
+        sk = re.match(r"^(\d{1,2})(?:\s{2,}\S| \()", line)
+        if sk and int(sk.group(1)) == q + 2:
+            state[:] = [q + 2, None, None]; return cid(q + 2)
     return None
 
 # Some papers carry stale marks in white text beneath the printed ones ("[5]" in white above a printed "[4]");
@@ -192,18 +205,28 @@ def white(ch):
     if "Gray" in cs: return c in ((1,),)
     return False
 def read_visibility(pdf, txt):
-    import pdfplumber
     pages = open(txt, encoding="utf-8").read().split("\f")
-    with pdfplumber.open(pdf) as doc:
-        for pi, pg in enumerate(doc.pages, 1):
-            cs = pg.chars; found = []
-            for i in range(len(cs) - 2):
-                if cs[i]["text"] == "[" and cs[i + 1]["text"].isdigit():
-                    j = i + 1
-                    while j < len(cs) and cs[j]["text"].isdigit(): j += 1
-                    if j < len(cs) and cs[j]["text"] == "]":
-                        found.append((round(cs[i]["top"]), cs[i]["x0"], not white(cs[i + 1])))
-            found.sort()
+    # the per-page "[n]" glyph scan is slow; it is cached beside the text file (<txt>.vis.json), keyed by the PDF's size
+    cache = txt + ".vis.json"; size = os.path.getsize(pdf); scan = None
+    if os.path.exists(cache):
+        c = json.load(open(cache))
+        if c.get("size") == size: scan = [[tuple(f) for f in pg] for pg in c["pages"]]
+    if scan is None:
+        import pdfplumber
+        scan = []
+        with pdfplumber.open(pdf) as doc:
+            for pg in doc.pages:
+                cs = pg.chars; found = []
+                for i in range(len(cs) - 2):
+                    if cs[i]["text"] == "[" and cs[i + 1]["text"].isdigit():
+                        j = i + 1
+                        while j < len(cs) and cs[j]["text"].isdigit(): j += 1
+                        if j < len(cs) and cs[j]["text"] == "]":
+                            found.append((round(cs[i]["top"]), cs[i]["x0"], not white(cs[i + 1])))
+                scan.append(found)
+        json.dump(dict(size=size, pages=scan), open(cache, "w"))
+    for pi, found in enumerate(scan, 1):
+            found = sorted(found)
             n_txt = sum(len(MKALL.findall(l)) for l in (pages[pi - 1].split("\n") if pi <= len(pages) else []))
             if len(found) == n_txt and not all(f[2] for f in found):
                 VISIBLE[(txt, pi)] = [f[2] for f in found]
@@ -220,6 +243,9 @@ def split_qp(path):
         if re.search(r"(?i)THIS IS THE END OF THE QUESTION PAPER", pg): ended = True
         vis = VISIBLE.get((path, pi)); mi = 0
         for li, line in enumerate(pg.split("\n")):
+            if A.scheme == "maths": line = line.replace("]]", "]")      # "Answer ____ [3]]" (a typo in one paper)
+            # Double Award: the tick symbol extracts as "[3]" in "Place a tick [3] in one empty box"; it is not a mark
+            if A.scheme == "da": line = re.sub(r"(?i)(tick(?: \(\w\))?\s*)\[\d\](?= (?:in|to)\b)", r"\1", line)
             nid = label_step(st, line)
             if nid and not any(x["id"] == nid for x in parts):
                 cur = dict(id=nid, page=pi, marks=None); parts.append(cur)
@@ -238,6 +264,7 @@ def split_qp(path):
     return [p for p in parts if p["marks"] or not any(x["id"] != p["id"] and x["id"].startswith(p["id"]) for x in parts)]
 
 # 4. mark schemes: the same labels in the left margin, after the general marking instructions
+QTOT = {}
 def ms_pages(path, ids):
     page, seen = {}, []; st = [0, None, None]; started = False
     for pi, pg in enumerate(open(path, encoding="utf-8").read().split("\f"), 1):
@@ -258,6 +285,11 @@ def ms_pages(path, ids):
                 st[:] = [st[0] + 1, None, None]; nid = cid(st[0])
             else:
                 nid = label_step(st, line, ms=True)
+            # maths and Double Award mark schemes print each question's total at the far right of its last line
+            # ("…  A1      4", "…  [1]      5"); kept so the question paper's split can be checked question by question
+            if A.scheme in ("maths", "da") and st[0]:
+                tm = re.search(r"(?:\b[A-Z]{1,2}\d|\])\s{2,}(\d{1,2})\s*$", line)
+                if tm and not re.search(r"(?i)\btotal\b", line): QTOT.setdefault(path, {})[st[0]] = int(tm.group(1))
             if not nid: continue
             seen.append(nid)
             k = nid if nid in ids else next((i for i in ids if nid.startswith(i)), None)   # MS splits a part
@@ -289,6 +321,11 @@ for p in papers:
     total = sum(x["marks"] or 0 for x in parts)
     probs = []
     if total != target: probs.append(f"marks add to {total}, cover says {target}")
+    qt = QTOT.get(p["_txt_MS"], {})
+    if A.scheme in ("maths", "da") and len(qt) >= len({x["id"][:2] for x in parts}) // 2:
+        for qn, tot in qt.items():
+            got = sum(x["marks"] or 0 for x in parts if int(x["id"][:2]) == qn)
+            if got and got != tot: probs.append(f"{qn:02d} marks add to {got}, mark scheme's question total is {tot}")
     for x in parts:
         if not x["marks"]: probs.append(f"{x['id']} has no mark")
         elif x["marks"] > A.max_part and not x.get("table"): probs.append(f"{x['id']} has {x['marks']} marks")
