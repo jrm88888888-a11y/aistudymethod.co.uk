@@ -26,7 +26,7 @@ SITE = "https://aistudymethod.com"
 
 def esc(s): return html.escape(str(s), quote=True)
 
-SERIES_ORDER = lambda s: (0, 0) if s.startswith("Sample") else (int(s.split()[-1]), 1 if s.startswith("November") else 0)   # November is later than June in the same year, so it lists first
+SERIES_ORDER = lambda s: (0, 0) if s.startswith("Sample") else (int(s.split()[-1]), 1 if s.startswith("November") else -1 if "Reserve" in s else 0)   # CCEA's 2022 reserve papers list after that summer's   # November is later than June in the same year, so it lists first
 
 def build(path, root="."):
     d = json.load(open(path))

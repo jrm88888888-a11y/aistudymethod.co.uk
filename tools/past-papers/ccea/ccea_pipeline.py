@@ -29,6 +29,7 @@ ap.add_argument("--tag-units", default="1,2", help="units whose written papers g
 ap.add_argument("--max-part", type=int, default=6)
 ap.add_argument("--scheme", default="sci3", choices=["sci3", "da", "maths", "gce"])
 ap.add_argument("--level", default="GCSE")
+ap.add_argument("--loose-qn", action="store_true", help="maths: a question number may be followed by any text (\"1   q = 5i + 2j\")")
 A = ap.parse_args()
 BASE = "https://ccea.org.uk/downloads/docs/Past-Papers/cleared/GCSE/" + A.subject_path + "/{y}-Summer/Standard/0/"
 os.makedirs(f"{A.work}/pdf", exist_ok=True); os.makedirs(f"{A.work}/txt", exist_ok=True)
@@ -127,24 +128,29 @@ for p in papers:
         pdf = p["_file_" + t]; txt = pdf.replace("/pdf/", "/txt/")[:-4] + ".txt"
         if not os.path.exists(pdf) or subprocess.run(["pdfinfo", pdf], capture_output=True).returncode:
             subprocess.run(["curl", "-s", "--retry", "3", "-m", "120", "-o", pdf, p[t]], check=True)
+        if subprocess.run(["pdfinfo", pdf], capture_output=True).returncode:
+            # CCEA's own link is broken (its server answers with an error page): never link to it
+            print("BROKEN LINK on CCEA's page (not linked):", p["id"], t, p[t]); del p[t]; continue
         if not os.path.exists(txt): subprocess.run(["pdftotext", "-layout", pdf, txt], check=True)
         p["_txt_" + t] = txt
+for p in [p for p in papers if "QP" not in p]:
+    print("NOT USED (question paper link broken):", p["id"]); papers.remove(p)
 
 def cid(q, a=None, r=None): return f"{int(q):02d}" + (f"({a})" if a else "") + (f"({r})" if r else "")
 RL = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]
-QN = re.compile(r"^\s{0,6}(\d{1,2})(?:\s+(?=[A-Z‘“(])|\s{2,}(?=\d)|\s*$)")
+QN = re.compile(r"^\s{0,6}(\d{1,2})(?:\s+(?=[A-Z‘“(])|\s+(?=\d[-\w])|\s{2,}(?=\d)|\s*$)")
 PT = re.compile(r"^\s{0,32}(?:(\d{1,2})\s*)?\(([a-z]|i{2,3}|iv|vi{0,3}|ix|x)\)(?:\s*\(([ivx]{1,4})\))?(?=\s|$)")
 RO = re.compile(r"^\s{0,60}\((i{1,3}|iv|vi{0,3}|ix|x)\)(?=\s|$)")
 MK = re.compile(r"\[(\d{1,2})\]\s*$")
 MKALL = re.compile(r"\[(\d{1,2})\](?!\S)")      # every printed mark on a line: tables print one per cell
 
-QNMS = re.compile(r"^\s{0,6}(\d{1,2})(?:\s{2,}(?=\S)|\s+(?=[A-Z‘“(])|\s*$)")   # mark schemes: an answer may start lower-case
+QNMS = re.compile(r"^\s{0,6}(\d{1,2})(?:\s{2,}(?=\S)|\s+(?=[A-Z‘“(])|(?=[A-Z][a-z])|\s*$)")   # mark schemes: an answer may start lower-case
 def label_step(state, line, ms=False):
     """Advance the (q, a, r) state on one line; returns the new part id or None.
     A number is accepted only as the next question; a letter only as "a" or the next letter;
     a numeral only as "i" or the next numeral. Anything else is answer text, a unit or a label."""
     q, a, r = state
-    pm = PT.match(line); rm = RO.match(line); qm = (QNMS if ms else QN).match(line)
+    pm = PT.match(line); rm = RO.match(line); qm = (QNMS if ms or A.loose_qn else QN).match(line)
     if pm:
         n = int(pm.group(1)) if pm.group(1) else q
         if pm.group(1) and n != q + 1 and not (n == q and q): return None
@@ -161,7 +167,7 @@ def label_step(state, line, ms=False):
         if x in RL and not y and a and n == q and (x == "i" or (r in RL and x == RL[RL.index(r) + 1])):
             state[:] = [q, a, x]; return cid(q, a, x)
         # a question whose parts are numbered "(i)", "(ii)" directly, with no letters: "3   (i) Scales…"
-        if x in RL and not y and (n == q + 1 or (n == q and not a)) and (x == "i" if n != q else (x == "i" or (r in RL and x == RL[RL.index(r) + 1]))):
+        if x in RL and not y and n >= 1 and (n == q + 1 or (n == q and not a)) and (x == "i" if n != q else (x == "i" or (r in RL and x == RL[RL.index(r) + 1]))):
             state[:] = [n, None, x]; return cid(n, None, x)
         return None
     if rm and q:
@@ -206,10 +212,12 @@ def read_visibility(pdf, txt):
 
 # 3. question papers: page 1 is the cover; the rest are split by labels; marks "[n]" at line ends
 def split_qp(path):
-    pages = open(path, encoding="utf-8").read().split("\f"); parts = []; cur = None; st = [0, None, None]
+    pages = open(path, encoding="utf-8").read().split("\f"); parts = []; cur = None; st = [0, None, None]; ended = False
     for pi, pg in enumerate(pages, 1):
         if pi == 1: continue
         if re.search(r"PERIODIC TABLE OF (THE )?ELEMENTS", pg): continue   # reference pages at the back
+        if ended: continue                                                   # tables and formulae after the last question
+        if re.search(r"(?i)THIS IS THE END OF THE QUESTION PAPER", pg): ended = True
         vis = VISIBLE.get((path, pi)); mi = 0
         for li, line in enumerate(pg.split("\n")):
             nid = label_step(st, line)
@@ -220,6 +228,12 @@ def split_qp(path):
             for mk in mks:
                 shown = vis[mi] if vis else True; mi += 1
                 if cur is not None and shown: cur["marks"] = (cur["marks"] or 0) + int(mk)
+    # Section A multiple choice: "Select the correct response for each question"; one mark each, printed once
+    # in the instructions rather than beside each question
+    if re.search(r"Select the correct response", "\f".join(pages[:4])):
+        for p in parts:
+            if not p["marks"] and len(p["id"]) == 2 and not any(x["id"].startswith(p["id"] + "(") for x in parts):
+                p["marks"] = 1; p["mcq"] = True
     # a heading with its own sub-parts and no marks of its own ("2 (a)" above "(i)") is not a part
     return [p for p in parts if p["marks"] or not any(x["id"] != p["id"] and x["id"].startswith(p["id"]) for x in parts)]
 
@@ -237,9 +251,13 @@ def ms_pages(path, ids):
                 lines[nx] = re.sub(r"\(a\)", "   ", lines[nx], count=1)
         for line in lines:
             if not started:
-                if re.match(r"^\s{0,4}1(?:\s+\(a\)|\s{2,}\S)", line) and pi > 1: started = True
+                if re.match(r"^\s{0,8}1(?:\s+\(|\s{2,}\S|\s*$)", line) and pi > 1: started = True
                 else: continue
-            nid = label_step(st, line, ms=True)
+            mk = re.match(r"^\s{0,8}(\d{1,2})\s+(?:[A-D]|\[1\])?\s*[A-D]\s*$", line)   # multiple-choice key: "  4       A"
+            if mk and int(mk.group(1)) == st[0] + 1:
+                st[:] = [st[0] + 1, None, None]; nid = cid(st[0])
+            else:
+                nid = label_step(st, line, ms=True)
             if not nid: continue
             seen.append(nid)
             k = nid if nid in ids else next((i for i in ids if nid.startswith(i)), None)   # MS splits a part

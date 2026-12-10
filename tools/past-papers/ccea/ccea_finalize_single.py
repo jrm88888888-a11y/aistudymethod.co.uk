@@ -10,19 +10,25 @@ O = {}
 for f in sorted(glob.glob(f"{tagdir}/{prefix}*.json")):
     for x in json.load(open(f)): O[(x["paper"], x["part"])] = x
 sections = {u["num"] for u in d["units"]}
+UJ = json.load(open(sys.argv[6])) if len(sys.argv) > 6 else {}
+PS = UJ.get("paper_sections", {}); PT_ = UJ.get("paper_topics", {})
 stats = collections.Counter(); missing = []
 for x in d["parts"]:
     o = O.get((x["paper"], x["id"]))
     if not o: missing.append(f'{x["paper"]}|{x["id"]}'); x["spec"] = []; continue
-    sec = ".".join(o["primary"].split(".")[:2])
-    if sec not in sections or o["primary"].count(".") != 2: missing.append(f'{x["paper"]}|{x["id"]} bad code {o["primary"]}'); x["spec"] = []; continue
-    unit = x["paper"].split("_")[1][0]
-    if not sec.startswith(unit + "."): missing.append(f'{x["paper"]}|{x["id"]} code {o["primary"]} outside Unit {unit}'); x["spec"] = []; continue
-    x["spec"] = [sec]; x["stmt"] = [o["primary"]]; x["tagged_by"] = "model-single"
+    code = o["primary"]
+    sec = code if code in sections else ".".join(code.split(".")[:2])
+    if sec not in sections: missing.append(f'{x["paper"]}|{x["id"]} bad code {code}'); x["spec"] = []; continue
+    suffix = x["paper"].split("_")[1]
+    unit = PS.get(suffix.rstrip("FH") if suffix[-1] in "FH" and not suffix.startswith("A") else suffix, suffix[0])
+    if PT_ and code not in PT_.get(suffix, []): missing.append(f'{x["paper"]}|{x["id"]} code {code} not a topic of {suffix}'); x["spec"] = []; continue
+    if not PT_ and not sec.startswith(unit + "."): missing.append(f'{x["paper"]}|{x["id"]} code {code} outside Unit {unit}'); x["spec"] = []; continue
+    x["spec"] = [sec]; x["tagged_by"] = "model-single"
+    if code != sec: x["stmt"] = [code]
     if o.get("also_ok"): x["also_ok"] = o["also_ok"]
     x["confidence"] = o.get("confidence", "")
     stats[o.get("confidence", "?")] += 1
-d["tagging"] = ("Tagged by Velvet Study from the question text against CCEA's specification statements "
+d["tagging"] = ("Tagged by Velvet Study from the question text against CCEA's specification "
                 f"({phrase} mark schemes carry no specification references). Second independent check pending.")
 d["pending_check"] = True
 json.dump(d, open(out, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
