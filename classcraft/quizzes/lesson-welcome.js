@@ -19,8 +19,9 @@
    Nothing in the lesson itself changes. Added elements carry .lw-x so the notes view
    (lesson-notes.js) leaves them out of its intro.
 
-   Loaded by lesson-nav.js. Runs after progress.js and lesson-notes.js have decorated
-   the welcome screen; every step is idempotent and re-run a few times as they finish.
+   Loaded by lesson-nav.js. Builds as soon as it runs; progress.js and lesson-notes.js decorate
+   the welcome screen as they finish, and every step is idempotent and re-run until they have.
+   The welcome screen stays invisible (lesson-fonts.css) until html.lw-ready, set here.
    If anything it needs is missing it leaves the page as it was.
 
    Plausible event: "Welcome: click" {to = start | notes | mission | section | resume}. */
@@ -28,10 +29,11 @@
   "use strict";
   if (window.__lw) return;
   window.__lw = 1;
-  if (!/-mini-lesson\.html$/.test(location.pathname)) return;
-  if (/[?&]utm_source=assign\b/.test(location.search) || /\/teach\/session\.html/.test(document.referrer || "")) return;
-
   var H = document.documentElement;
+  function ready() { H.classList.add("lw-ready"); }      // lesson-fonts.css shows the welcome screen once this is set
+  if (!/-mini-lesson\.html$/.test(location.pathname)) return ready();
+  if (/[?&]utm_source=assign\b/.test(location.search) || /\/teach\/session\.html/.test(document.referrer || "")) return ready();
+
   function all(r, s) { return [].slice.call(r.querySelectorAll(s)); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function clean(t) {
@@ -277,10 +279,35 @@
     }
   }
 
+  /* Show the welcome screen once the landing page is complete: hero built, grid built, and
+     progress.js / lesson-notes.js / site-prefs.js finished adding to it (their flags), so it appears once,
+     finished. Never waits more than 2.5 s; a 4 s CSS safety net covers a script that fails. */
+  function loaded(flag, file) { return !!window[flag] || !document.querySelector('script[src*="' + file + '"]'); }
+  function reveal() {
+    if (H.classList.contains("lw-ready")) return;
+    ready();
+    var st = document.querySelector(".stage");
+    try {
+      if (st && st.animate && welcomeActive() && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches))
+        st.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    } catch (e) {}
+  }
+  function waitThenReveal() {
+    var t0 = Date.now(), both = 0;
+    (function tick() {
+      arrange(); syncOn();
+      var deps = loaded("__aismProgressDone", "progress.js") && loaded("__aismNotesDone", "lesson-notes.js") && loaded("__aismPrefsDone", "site-prefs.js");
+      if (deps && !both) both = Date.now();
+      if ((deps && S.grid) || (both && Date.now() - both > 300) || Date.now() - t0 > 2500) return reveal();
+      setTimeout(tick, 40);
+    })();
+  }
+
   function start() {
-    if (!build()) return;
+    if (!build()) return ready();
     arrange();
     syncOn();
+    waitThenReveal();
     [150, 400, 900, 1600, 2600, 4000, 6500].forEach(function (t) { setTimeout(function () { arrange(); syncOn(); }, t); });
     try {
       var mo = new MutationObserver(syncOn);
@@ -291,6 +318,7 @@
     window.addEventListener("hashchange", function () { setTimeout(syncOn, 50); });
   }
 
-  if (document.readyState === "complete") start();
-  else window.addEventListener("load", start);
+  /* Start as soon as the page is parsed, not at window "load": "load" waits for every image, font and
+     the analytics script, which kept the old welcome screen on show for over a second (9 Dec 2026). */
+  try { start(); } catch (e) { ready(); }
 })();

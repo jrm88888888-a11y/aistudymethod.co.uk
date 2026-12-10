@@ -566,6 +566,7 @@
     window.AismNotes = { open: function () { open("api"); }, close: close };
   }
 
-  if (document.readyState !== "loading") init();
-  else document.addEventListener("DOMContentLoaded", init);
+  function run() { try { init(); } finally { window.__aismNotesDone = 1; } }   // lesson-welcome.js waits for this before showing the welcome screen
+  if (document.readyState !== "loading") run();
+  else document.addEventListener("DOMContentLoaded", run);
 })();

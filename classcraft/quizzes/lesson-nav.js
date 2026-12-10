@@ -281,15 +281,15 @@
     a.defer = true;
     document.head.appendChild(a);
     var p = document.createElement("script");          // lesson progress, coins and ticks
-    p.src = base + "progress.js?v=20261130";
+    p.src = base + "progress.js?v=20261209";
     p.defer = true;
     document.head.appendChild(p);
     var nt = document.createElement("script");         // notes view on older (non-mission) lessons; no-op on mission lessons
-    nt.src = base + "lesson-notes.js?v=20261206";
+    nt.src = base + "lesson-notes.js?v=20261209";
     nt.defer = true;
     document.head.appendChild(nt);
     var vp = document.createElement("script");         // "Colours and text" button and panel (/site-prefs.js, 30 Nov 2026)
-    vp.src = base.replace(/classcraft\/quizzes\/$/, "") + "site-prefs.js?v=20261130";
+    vp.src = base.replace(/classcraft\/quizzes\/$/, "") + "site-prefs.js?v=20261209";
     vp.defer = true;
     document.head.appendChild(vp);
     var z = document.createElement("script");          // seasonal plug (seasonal.js switches itself off)
@@ -297,8 +297,12 @@
     z.defer = true;
     document.head.appendChild(z);
     var lw = document.createElement("script");         // welcome screen as a landing page: hero, Start + notes buttons, mission grid (lesson-welcome.js, 6 Dec 2026)
-    lw.src = base + "lesson-welcome.js?v=20261206";
+    lw.src = base + "lesson-welcome.js?v=20261209";
     lw.defer = true;
+    // lesson-fonts.css keeps the welcome screen invisible until html.lw-ready (no old-layout flash, 9 Dec 2026).
+    // Teacher assign sessions never get the landing page, so show them the screen straight away; same if the script fails.
+    if (/[?&]utm_source=assign\b/.test(location.search) || /\/teach\/session\.html/.test(document.referrer || "")) document.documentElement.classList.add("lw-ready");
+    lw.onerror = function () { document.documentElement.classList.add("lw-ready"); };
     document.head.appendChild(lw);
     var hd = document.createElement("script");         // the site header with its hover menus (lesson-header.js, 5 Dec 2026)
     hd.src = base + "lesson-header.js?v=20261205b";

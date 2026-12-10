@@ -1338,6 +1338,6 @@
     _missionPlan: function () { return M ? M.plan : null; }   // for tests
   };
 
-  function init() { lessonInit(); mark(document); strip(); }
+  function init() { try { lessonInit(); mark(document); strip(); } finally { window.__aismProgressDone = 1; } }   // lesson-welcome.js waits for this
   if (document.readyState !== "loading") init(); else document.addEventListener("DOMContentLoaded", init);
 })();

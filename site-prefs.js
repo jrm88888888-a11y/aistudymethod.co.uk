@@ -332,5 +332,6 @@
   window.AismPrefs = { open: open };
   window.addEventListener("aism-auth-change", function () { if (back) draw(); else apply(); });   // log out: the colour goes; log in: it comes back
   window.addEventListener("storage", function (e) { if (e.key === LS || e.key === AUTH_LS) { if (!back) apply(); } });
-  if (document.readyState !== "loading") mount(); else document.addEventListener("DOMContentLoaded", mount);
+  function run() { try { mount(); } finally { window.__aismPrefsDone = 1; } }   // lesson-welcome.js waits for this (its bar sits above the lesson card)
+  if (document.readyState !== "loading") run(); else document.addEventListener("DOMContentLoaded", run);
 })();
