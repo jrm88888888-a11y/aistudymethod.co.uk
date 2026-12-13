@@ -15,6 +15,8 @@ import re, sys, os, html, json
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHECK = "--check" in sys.argv
 START, END = "<!-- REL-START -->", "<!-- REL-END -->"
+try: SLIDES_EARLY = json.load(open("classcraft/_data/class-slides.json", encoding="utf-8"))
+except (OSError, ValueError): SLIDES_EARLY = {}
 sm = open("sitemaps/adventures.xml", encoding="utf-8").read()
 files = [u.split("aistudymethod.com/")[1] for u in re.findall(r"<loc>([^<]+)</loc>", sm)]
 
@@ -23,13 +25,22 @@ for f in files:
     s = open(f, encoding="utf-8", errors="ignore").read()
     hub = re.search(r'href="\.\./\.\./(revise/[a-z0-9-]+\.html)"', s)
     t = re.search(r"<title>(.*?)</title>", s, re.S)
+    stem = os.path.basename(f)[:-len("-mini-lesson.html")] if f.endswith("-mini-lesson.html") else None
+    if t and not hub and stem in SLIDES_EARLY:
+        hub = re.match(r"(.*)", "slides:" + SLIDES_EARLY[stem]["course"])   # no revise/ hub (e.g. AP): group by class-slides course
     if not (hub and t):
         print("SKIP (no hub/title):", f); continue
     tt = html.unescape(t.group(1)).split(" | ")[0]
-    if " — " not in tt:
+    if " — " not in tt and stem in SLIDES_EARLY:
+        # Advanced (A-level/IB/AP) lesson titles have no " — Course" part: take the course and topic from the class-slides manifest.
+        sl = SLIDES_EARLY[stem]
+        course = re.sub(r"\s*\([^)]*\)\s*$", "", sl["spec"].split("·")[0].strip())
+        title = (sl.get("ref", "") + " " + sl["topic"]).strip()
+    elif " — " not in tt:
         print("SKIP (title has no course part):", f); continue
-    title, course = tt.rsplit(" — ", 1)
-    course = re.sub(r"\s+Revision$", "", course.strip())
+    else:
+        title, course = tt.rsplit(" — ", 1)
+        course = re.sub(r"\s+Revision$", "", course.strip())
     # group = the course named in the title (e.g. "Eduqas A-Level Biology"), within the same hub
     key = (hub.group(1), course)
     pages[f] = dict(key=key, hub=hub.group(1), title=title.strip(), course=course)
@@ -38,6 +49,8 @@ for f in files:
 # order each group as its hub lists it
 for key, fs in groups.items():
     hubfile = pages[fs[0]]["hub"]
+    if hubfile.startswith("slides:"):
+        fs.sort(key=lambda p: (SLIDES_EARLY[os.path.basename(p)[:-len("-mini-lesson.html")]].get("order", 0), p)); continue
     order = re.findall(r'href="\.\./(classcraft/adventures/[^"]+)"', open(hubfile, encoding="utf-8").read()) if os.path.exists(hubfile) else []
     rank = {p: i for i, p in enumerate(order)}
     fs.sort(key=lambda p: (rank.get(p, 10**6), p))
@@ -55,7 +68,11 @@ def slides_link(f):
 
 def teach_key(f):
     b = os.path.basename(f)
-    return next((k for k in TEACH if b.startswith(k + "-")), None)
+    k = next((k for k in TEACH if b.startswith(k + "-")), None)
+    if k is None and b[:-len("-mini-lesson.html")] in SLIDES:   # e.g. AP: stems are physics-ap-1-…, course pages teach/physics-ap-physics-1.html
+        c = SLIDES[b[:-len("-mini-lesson.html")]]["course"]
+        k = c if c in TEACH else None
+    return k
 
 changed = 0
 inbound = {}

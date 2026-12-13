@@ -462,6 +462,9 @@ def write_slides_page(k, d, r, name):
     canon = f'{SITE}/teach/slides/{stem}.html'
     ref = info.get('ref', '')                         # "Topic 4.1", "Section 3", "P1", "" (CCEA)
     short_ref = ref.replace('Topic ', '') if d['b'] == 'aqa' else ref   # AQA topics read as "4.1"
+    for pre in (ref, short_ref):                      # advanced topics already start with the ref ("A.1 Kinematics", "Unit 9: Electric Potential")
+        if pre and topic.startswith(pre + ' ') or (pre and topic.startswith(pre + ':')):
+            topic = topic[len(pre):].lstrip(' :'); break
     code = ((SPECS.get(k) or {}).get('specCode') or '').split(' (')[0]
     doc_word = 'syllabus' if 'cambridge' in k else 'specification'
     spec_name = f'{name}{" (" + code + ")" if code else ""} {doc_word}'
