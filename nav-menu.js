@@ -157,21 +157,31 @@
     Q + ".nm-pp-top{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--border)}" +
     Q + ".nm-pp-top h3{font-family:var(--fd,inherit);font-size:18px;font-weight:600;margin:0}" +
     Q + ".nm-pp-top p{margin:0;font-size:14px;font-weight:600;color:var(--text-secondary);flex:1 1 320px}" +
-    Q + ".nm-pp-cols{display:grid;grid-template-columns:1fr 1fr;gap:22px 34px;max-width:980px}" +
+    Q + ".nm-pp-cols{display:grid;grid-template-columns:max-content max-content;gap:22px 56px}" +
+    "@media (max-width:1180px){" + Q + ".nm-pp-cols{column-gap:28px}" + Q + ".nm-pp-row b{white-space:normal!important;max-width:116px}}" +
+    "@media (min-width:821px) and (max-width:1040px){" + Q + ".nm-pp-cols{grid-template-columns:max-content}" +
+      Q + ".nm-inner{max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain}" + Q + ".nm-pp-row b{white-space:nowrap!important;max-width:none}}" +
     Q + ".nm-pp-cols h4{font-family:var(--fd,inherit);font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px}" +
-    Q + ".nm-pp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:10px}" +
+    // each level is a grid: subject name, then one fixed column per board (AQA | Edexcel | OCR | CCEA), so pills line up and never wrap
+    Q + ".nm-pp-lv{display:grid;grid-template-columns:max-content repeat(var(--nb,4),max-content);column-gap:6px;align-content:start}" +
+    Q + ".nm-pp-lv h4{grid-column:1/-1}" +
+    Q + ".nm-pp-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:5px 8px;border-radius:10px}" +
     Q + ".nm-pp-row:hover{background:var(--accent-soft)}" +
     "html.sl " + Q + ".nm-pp-row:hover{background:#fff1c2}" +
-    Q + ".nm-pp-row b{font-size:15px;font-weight:700}" +
-    Q + ".nm-pp-bds{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}" +
-    Q + "a.nm-pp{display:inline-flex!important;align-items:baseline;gap:6px;width:auto!important;padding:4px 12px!important;border:1.5px solid var(--border-accent)!important;border-radius:999px;" +
+    Q + ".nm-pp-row b{font-size:15px;font-weight:700;line-height:1.2;padding-right:14px;white-space:nowrap}" +
+    Q + ".nm-pp-row a.nm-pp{justify-self:stretch;justify-content:center}" +
+    "@supports not (grid-template-columns:subgrid){" + Q + ".nm-pp-lv{display:block}" + Q + ".nm-pp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}" +
+      Q + ".nm-pp-row b{flex:1 1 100%}" + Q + ".nm-pp-c{display:none}}" +
+    Q + "a.nm-pp{display:inline-flex!important;align-items:baseline;gap:5px;width:auto!important;padding:4px 10px!important;white-space:nowrap;border:1.5px solid var(--border-accent)!important;border-radius:999px;" +
       "background:var(--bg-card)!important;color:var(--text-primary)!important;font-size:13.5px!important;font-weight:800!important;text-decoration:none}" +
     Q + "a.nm-pp small{font-size:11.5px;font-weight:700;color:var(--text-muted)}" +
     Q + "a.nm-pp:hover," + Q + "a.nm-pp:focus-visible{background:var(--text-primary)!important;color:var(--bg-card)!important}" +
     Q + "a.nm-pp:hover small," + Q + "a.nm-pp:focus-visible small{color:inherit}" +
     Q + "a.nm-pp[aria-current]{box-shadow:inset 0 0 0 2px var(--accent)}" +
     "@media (max-width:820px){" + Q + ".nm-pp-top{display:none}" + Q + ".nm-pp-cols{grid-template-columns:1fr;gap:12px}" +
-      Q + ".nm-pp-row{flex-direction:column;align-items:flex-start;gap:6px;padding:8px 4px}" + Q + ".nm-pp-bds{justify-content:flex-start}" + Q + "a.nm-pp{padding:7px 13px!important;font-size:14.5px!important}}";
+      Q + ".nm-pp-lv{display:block}" + Q + ".nm-pp-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:8px 4px}" +
+      Q + ".nm-pp-row b{grid-column:1/-1;max-width:none!important;white-space:nowrap!important}" +
+      Q + ".nm-pp-c{display:none}" + Q + "a.nm-pp{padding:7px 13px!important;font-size:14.5px!important}}";
 
   // Shared open/close behaviour for a header item with a panel: hover on desktop, first tap opens on touch
   // screens (a second tap follows the link), ArrowDown opens and Escape closes, and inside the phone drawer
@@ -687,13 +697,19 @@
         var subs = [];
         list.forEach(function (e) { if (e.l === lv[0] && subs.indexOf(e.s) < 0) subs.push(e.s); });
         if (!subs.length) return "";
-        return "<div><h4>" + lv[1] + "</h4>" + subs.map(function (s) {
-          return '<div class="nm-pp-row"><b>' + esc(s) + '</b><span class="nm-pp-bds">' + list.filter(function (e) { return e.l === lv[0] && e.s === s; }).map(function (e) {
+        var PP_BOARDS = ["AQA", "Edexcel", "OCR", "CCEA"], bds = [];
+        list.forEach(function (e) { if (e.l === lv[0] && bds.indexOf(e.b) < 0) bds.push(e.b); });
+        bds.sort(function (a, b) { var i = PP_BOARDS.indexOf(a), j = PP_BOARDS.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+        return '<div class="nm-pp-lv" style="--nb:' + bds.length + '"><h4>' + lv[1] + "</h4>" + subs.map(function (s) {
+          var mine_ = list.filter(function (e) { return e.l === lv[0] && e.s === s; });
+          return '<div class="nm-pp-row"><b>' + esc(s) + "</b>" + bds.map(function (bd) {
+            var e = mine_.filter(function (x) { return x.b === bd; })[0];
+            if (!e) return '<span class="nm-pp-c"></span>';
             var key = e.u.split("/").filter(Boolean).slice(1).join("-");   // /past-papers/gcse/physics/aqa/ → gcse-physics-aqa
             var cur = here === e.u || (mine && mine === (e.s.toLowerCase().replace(/ /g, "-") + "-" + e.l.toLowerCase() + "-" + e.b.toLowerCase()));
             return '<a class="nm-pp" href="' + esc(e.u) + '" data-k="' + esc(key) + '"' + (cur ? ' aria-current="page"' : "") + ' title="' +
               esc(e.q.toLocaleString("en-GB") + " questions from " + e.p + " papers") + '">' + esc(e.b) + "<small>" + esc(e.spec.split(" ")[0]) + "</small></a>";
-          }).join("") + "</span></div>";
+          }).join("") + "</div>";
         }).join("") + "</div>";
       }).join("") + '</div><a class="nm-all" style="display:inline-block;margin:14px 0 0 0" href="/past-papers/">All past papers →</a>';
     }
