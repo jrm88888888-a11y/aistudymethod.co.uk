@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 16 Dec 2026, evening: A-level Further Maths added)
+# Past papers: handover for a new chat (updated 16 Dec 2026, night: A-level Economics and A-level Business added)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 49 courses built (GCSE Geography and A-level Further Maths added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 54 courses built (GCSE Geography, A-level Further Maths, A-level Economics and A-level Business added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -45,7 +45,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the other's code as acceptable, 0 genuine disagreements. 8 AQA parts that offer hot desert OR cold environment are listed under both.
   Pearson Paper 3 low-confidence parts mostly depend on Resource Booklet figures that are not in the text.
 - The builder does not print the "tagging" field, so "(one tagging pass; a second independent check is still pending)" is in tag_basis.
-- Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year; either can flip on any build); restore them from HEAD
+- Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year) and AQA GCSE Computer Science (either can flip on any build); restore them from HEAD
   (git show HEAD:<file> > <file>) before giving the push command.
 
 ## A-level Further Maths (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
@@ -73,6 +73,39 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   - AQA: none dropped. 1 low part settled by reading (Nov 2021 3M Q8(d) -> MC5).
   - Pearson Decision papers print spare copies of diagrams; text order on some option papers is jumbled (taggers matched by marks).
 - Builder change (16 Dec): the course template now includes the Fredoka/Nunito preload lines added to every page by commit 6c7af48, so rebuilds reproduce the committed pages; part labels drop the leading zero for "Further Maths" too.
+
+## A-level Economics (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| economics-a-level-aqa | /past-papers/a-level/economics/aqa/ | 7136 v1.3 (A-level content 4.1, 4.2) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 | 21 of 21 | 427 | 23 (13 / 10 / 0) |
+| economics-a-level-edexcel | /past-papers/a-level/economics/edexcel/ | 9EC0 Economics A, Issue 2 | June 2017-2019, Oct 2020, Nov 2021, June 2022-2025 | 27 of 27 | 431 | 14 (12 / 2 / 0) |
+| economics-a-level-ocr | /past-papers/a-level/economics/ocr/ | H460 Version 3.0 (June 2026) | Nov 2021, June 2022-2025 | 15 of 15 | 288 | 10 (7 / 3 / 0) |
+- Entries (Ofqual AQMR 2024-25, Table_10, A level certificates, Economics): Pearson 22,825 (55.9%; Economics A 21,005 per Table_7, the rest Economics B), AQA 14,940 (36.6%), OCR 2,410 (5.9%), WJEC 620.
+- Public papers: AQA keeps Nov 2020 onwards (no June 2026 yet). Pearson: June 2026 QP/MS/ER need a teacher sign-in (302), not linked; Nov 2021 Paper 2 and 3 MS: the first copy Pearson lists (9EC0_02/03_rms_20211216.pdf) is broken, the second copy (9ec0-02/03-rms-20211216.pdf) is linked. OCR: A Level series on OCR's page are Nov 2021 (sat Oct 2021) and June 2022-2025 (no 2020 A Level series, no Nov 2021 examiners' reports); June 2022 Papers 2 and 3 have post-exam corrections (the QP is linked, not the correction).
+- Codes: AQA statement numbers 4.1.1.1 ... 4.2.6.5 under sections 4.1.1 ... 4.2.6. Pearson 1.1.1 ... 4.5.4 under 1.1 ... 4.5. OCR numbers Microeconomics and Macroeconomics separately (both 1.1 ... 5.3), so our codes carry the component: Micro-1.1 ... Macro-5.3 (units Micro-1 ... Macro-5). Paper 3 (AQA, OCR) and Pearson Paper 3 are synoptic: parts filed under the topic they centre on.
+  Unit-level mini-lessons linked for all three boards (14 / 21 / 10); "part 2/3" lessons link via the builder's name matching where it can.
+- Tools: eco_aqa.py (sequential "0 1" headers, Context 1/2 and essay-pair totals = 80, Paper 3 30 MCQ + 50, MCQ ms_page = KEY LIST page), eco_edexcel.py (geo_edexcel copy; "Answer ONE question from this section" -> section alternatives; "EITHER Question 1(d) OR 1(e)" -> part alternatives; a date "6 April 2023" or an indented bare number (chart label) is not a question header; any single part > 25 marks fails), eco_ocr.py (geo_ocr copy; "Answer (EITHER) Question 2 OR Question 3" pairs; MS search starts at the MCQ key; "4      650 units" question number split onto its own line; MS letter rows "   b" bracketed), eco_spec.py (speclists + units, all three), economics/eco_finalize.py, economics/meta-*.json.
+  Templates kit/template-eco{A,E,O}.txt. Work folders _tmp/eco-aqa, _tmp/eco-ed, _tmp/eco-ocr, _tmp/eco-specs, packets _tmp/eco-pack, agent outputs _tmp/_pack/eco-opus-out.tgz (also _tmp/eco-tag/out).
+- Pearson pages: Pearson prints a data question's list of parts on the extract page, then each part on its own page. The first parse (out-v1.json) is kept for every part; only June 2024 P2 Q6 and Nov 2021 P2 Q6 come from the fixed parse (the first parse took a chart label "6" for Question 6 and made one 50-mark part; both now split into (a)-(e) and were tagged separately, ecoE_5).
+- OCR download route: Billy ticked Cloudflare in his Chrome; Claude in Chrome saved a manifest + 48 PDFs (ecoocr-NN-<file>.pdf) into ~/Downloads (read-only access). The manifest's series column is wrong (my script took the first heading for every link); series were set from the link order and checked against every cover.
+- Gaps / notes:
+  - Nothing dropped on any board. Pearson June 2017 Paper 1 Q3(b)(i)-(ii) are one row (3(b), 2 marks), as the mark scheme marks them.
+  - Many parts depend on extracts, figures or the AQA Paper 3 insert, which are not in the text: those were tagged from the question wording (taggers flagged several MCQs whose figures were missing).
+  - Paper 1 data parts that only ask for a calculation are filed under the concept measured (sometimes a macro index-number code on a micro paper).
+- AQA sample set (2015 specimen) is in the topic index (it parsed and passed all totals).
+
+## A-level Business (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| business-studies-a-level-aqa | /past-papers/a-level/business/aqa/ | 7132 Version 2.0 (June 2023; 3.1.1 ... 3.10.4) | Nov 2020, Nov 2021, June 2022-2025 (+ Sample set 1) | 19 of 21 | 264 | 25 (16 / 9 / 0) |
+| business-studies-a-level-edexcel | /past-papers/a-level/business/edexcel/ | 9BS0 Issue 1 (1.1.1 ... 4.4.3) | June 2017-2019, Oct 2020, Nov 2021, June 2022-2025 | 27 of 27 | 252 | 20 (15 / 5 / 0) |
+- Course ids follow the site's lesson files (business-studies-a-level-*); subject "Business", so the pages sit at /past-papers/a-level/business/.
+- Entries (Ofqual AQMR 2024-25, Table_10, Business studies): Pearson 21,320 (52.3%), AQA 14,840 (36.4%), WJEC 3,670 (9.0%), OCR 925 (2.3%). OCR H431 not built (small).
+- Gaps: AQA Sample set Paper 1 (its multiple-choice key is not found in the sample MS) and Paper 2 (parts found add to 86 of 100) are By year only; AQA has no June 2026 papers yet. Pearson June 2026 needs a teacher sign-in (not linked). Nothing else dropped.
+- AQA 7132 Version 2.0 names no Hofstede, Balanced Scorecard, experience curve or Blake Mouton (checked in the spec text), but papers (including June 2024) ask about them: filed under the nearest subsection, said in tag_basis.
+- Tools: bus_aqa.py (geo_aqa copy: two-digit option numbers, MCQ key rows "   2      D" without the leading zero, MS rows "1   6"), eco_edexcel.py reused for 9BS0 (from June 2022 Pearson's layout text loses Q2's part labels: a paper whose split has a part > 25 marks is retried on pdftotext -raw text, txt/<id>_QPR.txt; "2 4 15 Year 3 0.751" table rows are not question headers; Economics re-parse unchanged), bus_spec.py (speclists + units), economics/eco_finalize.py with business/meta-*.json.
+  Templates kit/template-bus{A,E}.txt. Work folders _tmp/bus-aqa, _tmp/bus-ed, packets _tmp/bus-pack, agent outputs _tmp/_pack/bus-opus-out.tgz (also _tmp/bus-tag/out).
+- Unit-level mini-lessons linked: AQA 10, Pearson 20.
 
 ## CCEA (built 9-10 Dec; second check done 15 Dec: every course now model-double, pending_check removed)
 Second check (15 Dec): a blind Fable pass over the same packets (/tmp/f in the cloud container; outputs f_<course>__<packet>.json, saved on the Mac as
@@ -137,7 +170,7 @@ Entry figures: Ofqual provisional entries, England, summer 2026. Before each bui
 has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board leads the subject; report any gaps.
 1. DONE 16 Dec: GCSE Geography AQA (8035), Edexcel B (1GB0), OCR B (J384).
 2. DONE 16 Dec: A-level Further Maths AQA (7367), Edexcel (9FM0), OCR A (H245). See the Further Maths section.
-3. A-level Economics (AQA, Edexcel A, OCR) and A-level Business (AQA, Edexcel). Entries 46,365 and 43,395.
+3. DONE 16 Dec: A-level Economics AQA (7136), Edexcel A (9EC0), OCR (H460). DONE 16 Dec: A-level Business AQA (7132), Edexcel (9BS0). Entries 46,365 and 43,395.
 4. A-level Sociology: AQA (effectively the only board). Entries 41,840.
 5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.
 6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
