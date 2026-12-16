@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 16 Dec 2026, night: A-level Economics and A-level Business added)
+# Past papers: handover for a new chat (updated 16 Dec 2026, late night: A-level Sociology AQA and OCR added)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 54 courses built (GCSE Geography, A-level Further Maths, A-level Economics and A-level Business added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 56 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -46,7 +46,9 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   Pearson Paper 3 low-confidence parts mostly depend on Resource Booklet figures that are not in the text.
 - The builder does not print the "tagging" field, so "(one tagging pass; a second independent check is still pending)" is in tag_basis.
 - Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year) and AQA GCSE Computer Science (either can flip on any build); restore them from HEAD
-  (git show HEAD:<file> > <file>) before giving the push command.
+  (git show HEAD:<file> > <file>) before giving the push command. ALSO restore past-papers/a-level/psychology/aqa/index.html from HEAD after
+  every build until its units file carries the hand-edited Research Methods links (see the V18 note at the end): a rebuild puts all four back to Part 1.
+- md5 snapshots: the Mac's VM has no `md5`; use md5sum. Simplest baseline is HEAD itself: start from a clean `git status past-papers` and compare with git afterwards.
 
 ## A-level Further Maths (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
@@ -106,6 +108,25 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
 - Tools: bus_aqa.py (geo_aqa copy: two-digit option numbers, MCQ key rows "   2      D" without the leading zero, MS rows "1   6"), eco_edexcel.py reused for 9BS0 (from June 2022 Pearson's layout text loses Q2's part labels: a paper whose split has a part > 25 marks is retried on pdftotext -raw text, txt/<id>_QPR.txt; "2 4 15 Year 3 0.751" table rows are not question headers; Economics re-parse unchanged), bus_spec.py (speclists + units), economics/eco_finalize.py with business/meta-*.json.
   Templates kit/template-bus{A,E}.txt. Work folders _tmp/bus-aqa, _tmp/bus-ed, packets _tmp/bus-pack, agent outputs _tmp/_pack/bus-opus-out.tgz (also _tmp/bus-tag/out).
 - Unit-level mini-lessons linked: AQA 10, Pearson 20.
+
+## A-level Sociology (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| sociology-a-level-aqa | /past-papers/a-level/sociology/aqa/ | 7192 Version 1.2 (14 Oct 2021) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 | 21 of 21 | 252 | 19 (13 / 6 / 0) |
+| sociology-a-level-ocr | /past-papers/a-level/sociology/ocr/ | H580 Version 2.2 (Dec 2026) | Nov 2021 (sat Oct 2021), June 2022-2025, Sample set 1 (SAMs Version 2.0, March 2026) | 18 of 18 | 180 | 2 (2 / 0 / 0) |
+- Entries (Ofqual AQMR 2024-25, Table_10, A level certificates, Sociology): AQA 36,095 (88.2%), OCR 3,240 (7.9%), WJEC 1,565 (3.8%; WJEC and Eduqas together), Pearson 0; total 40,900.
+  OCR built (larger share than OCR Economics, which was built); Eduqas not built (small, and not separable from WJEC in the table).
+- Public papers: AQA keeps Nov 2020 onwards; no June 2026 yet; no June 2025 Paper 1 examiner report on AQA's page (Papers 2 and 3 have one). OCR: no 2020 series, no Nov 2021 examiners' reports, June 2026 not posted.
+  OCR's sample assessment materials are one PDF per component (QP then mark scheme from the page "Sample Mark Scheme"): QP and MS link to the same file.
+- Structure and checks: AQA Papers 1 and 3: six compulsory questions = 80. AQA Paper 2: Section A topics A1-A4, Section B topics B1-B4, three questions each; every topic = 40, 4+4 topics, cover 80. MS row: the question number with the margin mark equal to the QP bracket (2015 sample MSs: the repeated "[n marks]" bracket).
+  OCR: H580/01 Section A + one of three options = 90; H580/02 all compulsory = 105; H580/03 Section A + one of three options = 105; options equal. MS row: question number with the same mark beside it; where OCR's Marks column is empty in the text layer (June 2025 01 Q4, June 2023 03 Q3 and Q12, June 2022 03 Q12, Nov 2021 01 Q4) the row is matched by the question's first five words instead. Every paper passed; nothing dropped on either board.
+- Codes: AQA numbers the content only to subsection level (4.1.1 Education ... 4.3.2 Theory and Methods) with unnumbered bullets; our codes add a letter per bullet in AQA's order (4.1.1a ...; 4.1.2 Methods in Context = 4.1.2a). Theory and Methods is printed twice with identical bullets: taggers used 4.1.3 codes and soc_finalize moves Paper 3 tags to 4.3.2 (same letter). Card titles = AQA's bullet wording cut at ", including" (and at ";" when still over 120 characters).
+  OCR: Key questions within each section/option: 1A.1 ... 1B3.2, 2A.1 ... 2B.2, 3A.1 ... 3B3.4 (28 tags; titles = OCR's Key question wording, typed in soc_spec_ocr.py and checked against each row's start). soc_finalize checks every tag sits in the part's own unit (Paper 2 topic / OCR option): 0 outside.
+  Unit-level mini-lessons linked: AQA 13 units (Education with Theory and Methods lesson on 4.1.1-4.1.3; Crime and Deviance with Theory and Methods lesson on 4.3.1-4.3.2), OCR 10.
+- Tools: soc_aqa_cat.py (catalogue from AQA's page), soc_aqa.py (psy_aqa-style sequential headers, topic headings "Topic A1 ..."), soc_ocr.py (catalogue from the Chrome manifest + local PDFs; parser), soc_spec.py and soc_spec_ocr.py (speclists + units), sociology/soc_finalize.py, sociology/meta-*.json.
+  Templates kit/template-soc{A,O}.txt. Work folders _tmp/soc-aqa, _tmp/soc-ocr (pdf/ holds the OCR PDFs and manifests), _tmp/soc-specs, packets _tmp/soc-pack, agent outputs _tmp/_pack/soc-opus-out.tgz (also _tmp/soc-tag/out).
+- OCR download route: Billy ticked Cloudflare; Claude in Chrome walked the A Level panel in DOM order (series heading -> links), saved sococr-manifest-all.txt (with examiners' reports) and sococr-manifest.txt, and fetched 33 PDFs as blobs (sococr-NN-<file>.pdf) plus the spec (sococr-spec-...) into ~/Downloads (read-only access). No duplicates. Series and component confirmed on every cover (exam date + H580/0n; MS titles "June 20xx" / "Autumn 2021").
+- Many parts depend on Items/Sources not tagged separately; the taggers judged from the question wording. OCR's 28 Key questions are broad, so OCR cards are coarse (that is the spec's own granularity).
 
 ## CCEA (built 9-10 Dec; second check done 15 Dec: every course now model-double, pending_check removed)
 Second check (15 Dec): a blind Fable pass over the same packets (/tmp/f in the cloud container; outputs f_<course>__<packet>.json, saved on the Mac as
@@ -171,7 +192,7 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
 1. DONE 16 Dec: GCSE Geography AQA (8035), Edexcel B (1GB0), OCR B (J384).
 2. DONE 16 Dec: A-level Further Maths AQA (7367), Edexcel (9FM0), OCR A (H245). See the Further Maths section.
 3. DONE 16 Dec: A-level Economics AQA (7136), Edexcel A (9EC0), OCR (H460). DONE 16 Dec: A-level Business AQA (7132), Edexcel (9BS0). Entries 46,365 and 43,395.
-4. A-level Sociology: AQA (effectively the only board). Entries 41,840.
+4. DONE 16 Dec: A-level Sociology AQA (7192) and OCR (H580). Entries 41,840.
 5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.
 6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
 7. GCSE History (Edexcel, AQA), indexed by option. Entries 295,095. Many options per board, so more work.
