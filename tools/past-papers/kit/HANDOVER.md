@@ -194,6 +194,14 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
 3. DONE 16 Dec: A-level Economics AQA (7136), Edexcel A (9EC0), OCR (H460). DONE 16 Dec: A-level Business AQA (7132), Edexcel (9BS0). Entries 46,365 and 43,395.
 4. DONE 16 Dec: A-level Sociology AQA (7192) and OCR (H580). Entries 41,840.
 5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.
+   Checks done 16 Dec (late night), nothing built yet; AQA resource pages saved in _tmp/rs-aqa and _tmp/busg-aqa:
+   - Entries (Ofqual AQMR 2024-25, Table_8, GCSE certificates): Religious studies AQA 137,225 (59.0%), WJEC 50,840 (21.9%, Eduqas + WJEC Wales), Pearson 39,555 (17.0%), OCR 5,035 (2.2%); total 232,660.
+     Business studies Pearson 71,900 (56.5%), AQA 28,220 (22.2%), OCR 22,785 (17.9%), WJEC 4,325 (3.4%); total 127,225. OCR J204 is nearly AQA's size: decide whether to add it.
+   - AQA RS A 8062: QP+MS for Nov 2020, Nov 2021, June 2022-2025 (Paper 1 components 11-17, one per religion, and 2A Themes, 2B Textual studies); Nov 2021 has no component 12 paper; Nov 2021 and Nov 2020 lack most examiners' reports.
+     New Sample set 1 "from 2026" for every component (Mar 2025) and AQA's "Summary of changes June 2026": content unchanged, but each section's question format changes from 1, 2, 4, 5, 12 marks to 1, 1, 4, 6, 12 (the 2-mark question becomes a 1-mark give/name; 5-mark becomes 6-mark with a source of authority). Totals checks must allow both formats.
+     WATCH the component numbering: AQA's 2026 sample titles give 12 = Catholic Christianity and 13 = Christianity; check every cover rather than trusting the number. Spec version not yet checked.
+   - AQA Business 8132: QP+MS for Nov 2020, Nov 2021, June 2022-2025 (Papers 1 and 2), plus Sample set 1; no examiners' reports for June 2024 or Nov 2021. Spec version not yet checked. bus_aqa.py (A-level) is the closest parser.
+   - Pearson Business 1BS0: catalogue still to be read in the browser (as for 9BS0); eco_edexcel.py is the closest parser.
 6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
 7. GCSE History (Edexcel, AQA), indexed by option. Entries 295,095. Many options per board, so more work.
 Later: CCEA versions of the above. Leave out: GCSE English Language (same question types every year, a topic index adds little),
