@@ -208,6 +208,20 @@ body::after{
 .row-label.qz{color:var(--cyan);text-shadow:0 0 8px rgba(0,240,255,.6)}
 .row-label.tt{color:var(--magenta);text-shadow:0 0 8px rgba(255,45,149,.6)}
 .row-label.bn{color:var(--orange);text-shadow:0 0 8px rgba(255,159,28,.6)}
+.row-label.ft{color:var(--yellow);text-shadow:0 0 8px rgba(255,216,61,.6)}
+/* "More games" drawer (Dec 2026) */
+.more-games{margin:22px 0 4px;border:2px solid #2e2e7c;border-radius:14px;background:linear-gradient(160deg,var(--panel),var(--bg2));padding:0 14px}
+.more-games[open]{padding-bottom:14px}
+.more-sum{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 2px;font-family:var(--disp);font-weight:600;font-size:16px;letter-spacing:.6px;color:var(--text)}
+.more-sum::-webkit-details-marker{display:none}
+.more-sum .more-hint{font-family:var(--body);font-size:13px;font-weight:700;color:var(--dim);white-space:nowrap}
+.more-sum .more-hint::after{content:' ▾'}
+.more-games[open] .more-sum .more-hint::after{content:' ▴'}
+.more-games[open] .more-sum .more-hint{font-size:0}
+.more-games[open] .more-sum .more-hint::after{font-size:13px}
+.more-sum:hover{color:var(--cyan)}
+.more-sum:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;border-radius:8px}
+.more-games .row-label:first-of-type{margin-top:6px}
 .game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:14px}
 .cabinet{
   background:linear-gradient(180deg,#1a1a4e 0%,var(--panel) 30%,#0a0a26 100%);
@@ -610,12 +624,19 @@ body::after{
   </div>
 
   <button type="button" class="next-rung" id="next-rung" hidden></button>
-  <div class="row-label qz" id="lbl-quiz-row">🎮 QUIZ GAMES — BEAT THE TOPIC</div>
-  <div class="game-grid" id="grid-quiz"></div>
+  <div class="row-label ft" id="lbl-featured-row">⭐ FEATURED GAMES</div>
+  <div class="game-grid" id="grid-featured"></div>
   <button type="button" class="teaser-note" id="teaser-note" hidden></button>
 
-  <div class="row-label tt" id="lbl-terms-row">🔤 TERMS TESTERS — MASTER THE VOCAB</div>
-  <div class="game-grid" id="grid-terms"></div>
+  <!-- Dec 2026: the other cabinets live in a drawer, closed by default.
+       Every game and URL is unchanged; only the front of the lobby is shorter. -->
+  <details class="more-games" id="more-games">
+    <summary class="more-sum"><span class="more-ttl">🗂️ <span id="more-count">13</span> MORE GAMES</span><span class="more-hint">open</span></summary>
+    <div class="row-label qz" id="lbl-quiz-row">🎮 QUIZ GAMES — BEAT THE TOPIC</div>
+    <div class="game-grid" id="grid-quiz"></div>
+    <div class="row-label tt" id="lbl-terms-row">🔤 TERMS TESTERS — MASTER THE VOCAB</div>
+    <div class="game-grid" id="grid-terms"></div>
+  </details>
 
   <div class="row-label bn" id="lbl-legacy" hidden>🕹️ BONUS CABINETS — MORE FROM THIS SUBJECT</div>
   <div class="legacy-grid" id="grid-legacy" hidden></div>
@@ -775,7 +796,7 @@ const QUIZ_GAMES = [
   { id:'connections',  n:'CONNECTIONS<br>GRID',   i:'🧩', c:'c2', d:'Sixteen terms, four topics. Find the four groups of four — four mistakes allowed.', pill:'LEVEL 1' },
   { id:'sequence',     n:'SORT THE<br>SEQUENCE',  i:'🪜', c:'c3', d:'Drag the events into the one true order. One shot, one second wind.', pill:'LEVEL 2', needsSeq: true, best: s => 'aism-seq-best:' + s },
   { id:'wager',        n:'WAGER',                 i:'💰', c:'c4', d:'Stake your chips before you see the choices. Survive double-or-nothing.', pill:'BOSS', best: s => 'aism-wager-best:' + s },
-  { id:'higher-lower', n:'HIGHER OR<br>LOWER',    i:'📈', c:'c5', d:'Call it — bigger or smaller? Bank the pot or push your luck.', pill:'WARM UP', best: s => 'aism-hl-best:' + s },
+  { id:'higher-lower', n:'HIGHER OR<br>LOWER',    i:'📈', c:'c5', d:'Call it — bigger or smaller? Bank the pot or push your luck.', pill:'WARM UP', needsHL: true, best: s => 'aism-hl-best:' + s },
   { id:'falling-words',n:'FALLING<br>WORDS',      i:'☄️', c:'c6', d:'Terms rain from the sky. Snipe the one that matches the definition.', pill:'BOSS' },
   { id:'conveyor',     n:'CONVEYOR<br>BELT',      i:'🏭', c:'c1', d:'60 seconds. TRUTH or CAP — sort the belt before it sorts you.', pill:'BOSS' },
   { id:'boss-rush',    n:'BOSS<br>RUSH',          i:'👹', c:'c5', d:'Three stages. Your misses become the boss.', pill:'BOSS', best: s => 'aism-boss-best:' + s },
@@ -795,6 +816,18 @@ const TERMS_GAMES = [
   { id:'pacman',        n:'PAC-MAN<br>VOCAB',   i:'🟡', c:'c3', d:'Clear the maze — special pellets fire vocab questions.', pill:'BOSS' },
   { id:'spaceinvaders', n:'SPACE<br>INVADERS',  i:'👾', c:'c4', d:'Defend Earth. Vocab carriers drop bonus questions.', pill:'BOSS' },
 ];
+/* FEATURED (Dec 2026): the front of the lobby. Chosen from 30 days of
+   Plausible data (claude/arcade-game-popularity-2026-12-08.md), minus Odd
+   One Out (Billy, 8 Dec: a weak game); every other
+   cabinet sits in the "More games" drawer. Order is fixed, not ladder-sorted. */
+const FEATURED = [
+  ['quiz', 'higher-lower'], ['quiz', 'word-web'], ['quiz', 'claw'],
+  ['quiz', 'coin-pusher'], ['quiz', 'ghost-race'], ['quiz', 'wager'], ['quiz', 'falling-words'],
+  ['terms', 'pacman'], ['terms', 'spaceinvaders'],
+];
+const IS_FEATURED = new Set(FEATURED.map(f => f[1]));
+// Before a mission is locked, the teaser shows these three (action cabinets).
+const FEATURED_TEASER = ['claw', 'coin-pusher', 'spaceinvaders'];
 /* Render order: DAILY + BOSS lead (the hook), then the ladder climbs. */
 const PILL_RANK = { 'DAILY': 0, 'BOSS': 1, 'WARM UP': 2, 'LEVEL 1': 3, 'LEVEL 2': 4 };
 const PILL_CLASS = { 'DAILY': 'p-daily', 'BOSS': 'p-boss', 'WARM UP': 'p-warm', 'LEVEL 1': 'p-l1', 'LEVEL 2': 'p-l2' };
@@ -836,11 +869,12 @@ function nextRung(t, games) {
   let at = cleared.indexOf(false);
   const allDone = at === -1;
   if (allDone) at = RUNGS.length - 1;
-  const pool = games.filter(g => g.pill === RUNGS[at] && (g.id !== 'higher-lower' || bests[g.id] != null));
+  // Higher or Lower only reaches this list on topics with numbers (t.hl,
+  // via quizOn), so it no longer needs special-casing. Featured games come
+  // first in `games`, so an unplayed featured game wins the pick.
+  const pool = games.filter(g => g.pill === RUNGS[at]);
   if (!pool.length) return null;
-  // Higher or Lower needs authored numbers that many topics lack, so it is
-  // only suggested once the player has actually played it here.
-  const pick = pool.find(g => bests[g.id] == null && g.id !== 'higher-lower')
+  const pick = pool.find(g => bests[g.id] == null)
     || pool.slice().sort((a, b) => (bests[a.id] || 0) - (bests[b.id] || 0))[0];
   return { rung: RUNGS[at], game: pick, cleared, allDone, best: bests[pick.id] };
 }
@@ -850,7 +884,8 @@ function renderNextRung(t, quizOn, termsOn) {
   if (!el) return;
   if (!t) { el.hidden = true; return; }
   const games = QUIZ_GAMES.filter(g => quizOn(g)).map(g => Object.assign({ kind: 'quiz' }, g))
-    .concat(termsOn ? TERMS_GAMES.map(g => Object.assign({ kind: 'terms' }, g)) : []);
+    .concat(termsOn ? TERMS_GAMES.map(g => Object.assign({ kind: 'terms' }, g)) : [])
+    .sort((a, b) => (IS_FEATURED.has(b.id) ? 1 : 0) - (IS_FEATURED.has(a.id) ? 1 : 0));
   const nr = nextRung(t, games);
   if (!nr) { el.hidden = true; return; }
   const name = nr.game.n.replace(/<br\s*\/?>/gi, ' ');
@@ -1147,29 +1182,42 @@ function renderCabinets() {
   const termsList = ladderSort(TERMS_GAMES, unlocked);
   const packReady = vocabPack && Object.keys(vocabPack.topics || {}).length > 0;
 
-  const quizCells = quizList.map(g => {
+  const quizCell = g => {
     const best = bestFor(g, stem);
     // Sequence needs authored ordered content — a few topics have no
     // honest ordering, so the cabinet stays locked rather than dead-ending.
     // Two Truths needs a deep misconception bank (t.tt, set by
     // arcade/build-index.py); on thin topics the lie gave itself away.
+    // Higher or Lower needs the topic's own numericals (t.hl, Dec 2026).
     const noSeq = g.needsSeq && t && !t.q;
     const noTT = g.needsTT && t && !t.tt;
-    const blocked = noSeq || noTT;
+    const noHL = g.needsHL && t && !t.hl;
+    const blocked = noSeq || noTT || noHL;
     const on = unlocked && !blocked;
     return cabinetHtml(g, 'quiz', on,
       best != null ? `HI-SCORE ${best}` : (on ? 'NEW GAME' : 'HI-SCORE —'),
-      noSeq ? 'No true order for this topic' : noTT ? 'Question bank still being deepened' : undefined);
-  });
+      noSeq ? 'No true order for this topic' : noTT ? 'Question bank still being deepened'
+        : noHL ? 'No numbers for this topic yet' : undefined);
+  };
+  const termsCell = g => cabinetHtml(g, 'terms', unlocked && packReady,
+    packReady ? (termCount() + ' TERMS LOADED') : 'HI-SCORE —',
+    !unlocked ? undefined : vocabPack ? 'No word bank for this topic yet' : 'Loading word bank…');
+  const byId = {};
+  QUIZ_GAMES.forEach(g => { byId['quiz|' + g.id] = g; });
+  TERMS_GAMES.forEach(g => { byId['terms|' + g.id] = g; });
+  const cellFor = (kind, id) => { const g = byId[kind + '|' + id]; return g ? (kind === 'terms' ? termsCell(g) : quizCell(g)) : ''; };
+  const more = $('more-games');
 
   if (!unlocked) {
-    // Teaser mode: no padlock wall before a mission is locked in — just the
-    // first row (the BOSS cabinets) with art fully lit, and a note saying
-    // how many more cabinets are waiting.
-    const hiddenCount = (quizList.length + termsList.length) - TEASER_COUNT;
-    $('grid-quiz').innerHTML = quizCells.slice(0, TEASER_COUNT).join('');
-    $('grid-terms').innerHTML = '';
-    show('lbl-terms-row', false); show('grid-terms', false);
+    // Teaser mode: no padlock wall before a mission is locked in — three
+    // featured cabinets with art fully lit, and a note saying how many more
+    // cabinets are waiting. The drawer stays hidden until then.
+    const hiddenCount = (QUIZ_GAMES.length + TERMS_GAMES.length) - FEATURED_TEASER.length;
+    $('grid-featured').innerHTML = FEATURED_TEASER.map(id => {
+      const f = FEATURED.find(x => x[1] === id); return f ? cellFor(f[0], f[1]) : '';
+    }).join('');
+    $('grid-quiz').innerHTML = ''; $('grid-terms').innerHTML = '';
+    if (more) more.hidden = true;
     const note = $('teaser-note');
     note.hidden = false;
     note.textContent = '+ ' + hiddenCount + ' more cabinets — lock in a mission to power them up ⤴';
@@ -1179,18 +1227,19 @@ function renderCabinets() {
         : !state.board ? 'lbl-board' : 'lbl-topic');
     };
   } else {
-    $('grid-quiz').innerHTML = quizCells.join('');
-    $('grid-terms').innerHTML = termsList.map(g =>
-      cabinetHtml(g, 'terms', packReady,
-        packReady ? (termCount() + ' TERMS LOADED') : 'HI-SCORE —',
-        vocabPack ? 'No word bank for this topic yet' : 'Loading word bank…')).join('');
-    show('lbl-terms-row', true); show('grid-terms', true);
+    $('grid-featured').innerHTML = FEATURED.map(f => cellFor(f[0], f[1])).join('');
+    const quizMore = quizList.filter(g => !IS_FEATURED.has(g.id));
+    const termsMore = termsList.filter(g => !IS_FEATURED.has(g.id));
+    $('grid-quiz').innerHTML = quizMore.map(quizCell).join('');
+    $('grid-terms').innerHTML = termsMore.map(termsCell).join('');
+    const mc = $('more-count'); if (mc) mc.textContent = String(quizMore.length + termsMore.length);
+    if (more) more.hidden = false;
     $('teaser-note').hidden = true;
   }
   renderNextRung(unlocked ? t : null,
-    g => !((g.needsSeq && t && !t.q) || (g.needsTT && t && !t.tt)), !!packReady);
+    g => !((g.needsSeq && t && !t.q) || (g.needsTT && t && !t.tt) || (g.needsHL && t && !t.hl)), !!packReady);
 
-  document.querySelectorAll('#grid-quiz .cabinet, #grid-terms .cabinet').forEach(b =>
+  document.querySelectorAll('#grid-featured .cabinet, #grid-quiz .cabinet, #grid-terms .cabinet').forEach(b =>
     b.addEventListener('click', () => { if (b.classList.contains('enabled')) launch(b.dataset.kind, b.dataset.id); }));
 }
 
@@ -1388,7 +1437,7 @@ function launch(kind, id) {
    then fire a random crowd-pleaser quiz cabinet through the normal
    launch() path — same URL build, same CONTINUE breadcrumb, same
    return-to-arcade snapshot as a hand-picked mission. */
-const QUICK_PLAY_CABS = ['higher-lower', 'conveyor', 'two-truths', 'falling-words', 'odd-one', 'ghost-race', 'claw', 'coin-pusher'];
+const QUICK_PLAY_CABS = ['higher-lower', 'word-web', 'claw', 'coin-pusher', 'ghost-race', 'wager', 'falling-words'];   // Dec 2026: the featured quiz cabinets
 (function quickPlay() {
   const btn = $('quick-play');
   if (!btn) return;
@@ -1452,7 +1501,7 @@ const QUICK_PLAY_CABS = ['higher-lower', 'conveyor', 'two-truths', 'falling-word
       return loadSubject(pick.subject).then(() => {
         const t = resolveTopic(pick);
         if (!t || !t.s) return attempt < 5 ? prime(attempt + 1) : null;
-        const cabs = QUICK_PLAY_CABS.filter(c => c !== 'two-truths' || t.tt);   // thin bank: no Two Truths
+        const cabs = QUICK_PLAY_CABS.filter(c => (c !== 'two-truths' || t.tt) && (c !== 'higher-lower' || t.hl));   // thin bank: no Two Truths; no numbers: no Higher or Lower
         const cab = cabs[Math.floor(Math.random() * cabs.length)];
         const href = 'quizzes/' + cab + '.html?spec=' + encodeURIComponent(t.s);
         warm(href);
