@@ -1,0 +1,138 @@
+# Past papers: handover for a new chat (updated 16 Dec 2026)
+
+Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
+Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
+
+## Rules (Billy)
+- Never commit or push. Billy pushes. Give him a push command that leaves out the velvet-worlds and arcade changes.
+- Existing URLs never change. All past-papers pages stay noindex until Billy says otherwise.
+- Never fabricate. Report every gap.
+- Link to the board's PDFs at #page=N; never host them. Never link a CCEA file whose link is broken.
+- Verification: take md5s of every past-papers/**/index.html before and after a build. Only the new pages and the hub files (index.html, menu.json, lesson-links.json) may change.
+- Second (Fable) checks: done for all nine CCEA courses on 15 Dec 2026. GCSE Computer Science (AQA, OCR, Edexcel) still single-pass.
+- TAGGING POLICY from 15 Dec 2026 (Billy's decision): no more full Fable second passes (very expensive; on CCEA they changed only 25 of 18,696
+  displayed tags, 0.13%). New courses get ONE Opus pass, then a re-check of only the parts Opus marked confidence "low" (usually 1-3%):
+  re-tag those blind (Opus is fine), and settle any that still differ by reading the question against the spec.
+  Keep pending_check true and the "Second independent check pending" wording on single-pass courses: the page may say "checked" ONLY for courses
+  that had a full independent second pass. Never describe model agreement as accuracy (shared errors are invisible to it).
+  Real accuracy is to be measured by Billy hand-checking about 100 random parts of one course (e.g. CCEA GCSE Physics) against the spec;
+  the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
+
+## State
+- 46 courses built (GCSE Geography added 16 Dec: see the Geography section). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
+  AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
+- The AQA Physics human check sheet is still unfilled.
+- The project docs space is full, so handover notes now live here.
+
+## GCSE Geography (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | papers in topic index | parts | gaps |
+|---|---|---|---|---|---|
+| geography-gcse-aqa | /past-papers/gcse/geography/aqa/ | 8035 | 18 (June 2022-2025, Nov 2020, Nov 2021) | 611 | 2024 sample set (AQA's 2016 specimen) By year only: Q2 labels lost in its text layer |
+| geography-b-gcse-edexcel | /past-papers/gcse/geography-b/edexcel/ | 1GB0 | 24 (June 2018, 2019, Nov 2020, Nov 2021, June 2022-2025) | 721 | June 2026 needs a Pearson sign-in (not linked); no June 2020 |
+| geography-gcse-ocr (subject "Geography B") | /past-papers/gcse/geography-b/ocr/ | J384 | 15 (June 2022-2025, Nov 2021) | 317 | Nov 2021 P2 Q5 dropped (QP labels a part 5(a)(iii), MS labels it 5(b)); June 2026 not posted |
+- Entries: AQA ~67% of UK GCSE Geography (tutor2u 2025: 202,253 of 302,706); Pearson 47,912 (A and B together, split not found).
+- Edexcel B chosen as agreed; the site's Edexcel geography lessons are Spec A (1GA0), so the B page links no mini-lessons.
+- OCR: ocr.org.uk is behind Cloudflare. curl from the Mac gets 403; Billy ticks the check in his Chrome, then Claude in Chrome downloads
+  (fetch -> blob -> a[download]) into ~/Downloads (folder access needed). Chrome may first need "allow multiple downloads" for ocr.org.uk;
+  downloads can arrive minutes late, so check for "(1)" duplicates (md5-identical here). J384 spec used: Version 2.0 (June 2026).
+- Parsers: tools/past-papers/geo_aqa.py (sequential "0 1 . 1 0" headers; marks settled against the MS margin mark; SPaG separate;
+  options from section instructions; June 2022 P2 "either Section B or Section C"), geo_edexcel.py (edexcel_pipeline splitter + SPaG,
+  EITHER/OR groups, forward MS search with label fallbacks), geo_ocr.py (psy_ocr splitter/matcher + "(d*)" and "4* 1." normalisation,
+  "5 (ii)" MS rows, June 2022 P1 options). Speclists/units: geo_spec.py -> tools/past-papers/geography/. Templates kit/template-geo{A,E,O}.txt.
+  Work folders: _tmp/geo-aqa, _tmp/geo-edb, _tmp/geo-ocrb (pdf, txt, out.json, m-*.json); packets _tmp/geo-pack; agent outputs _tmp/_pack/geo-opus-out.tgz.
+- Tagging: 1,649 parts, one Opus pass; 89 low (13 AQA, 59 Pearson, 17 OCR). Blind Opus re-check of those 89: 60 same, 29 one pass lists
+  the other's code as acceptable, 0 genuine disagreements. 8 AQA parts that offer hot desert OR cold environment are listed under both.
+  Pearson Paper 3 low-confidence parts mostly depend on Resource Booklet figures that are not in the text.
+- The builder does not print the "tagging" field, so "(one tagging pass; a second independent check is still pending)" is in tag_basis.
+- Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year); restore them from HEAD
+  (git show HEAD:<file> > <file>) before giving the push command.
+
+## CCEA (built 9-10 Dec; second check done 15 Dec: every course now model-double, pending_check removed)
+Second check (15 Dec): a blind Fable pass over the same packets (/tmp/f in the cloud container; outputs f_<course>__<packet>.json, saved on the Mac as
+_tmp/_pack/ccea-fable-out.tgz). Compared at the section level shown on the page: 18,696 parts; 18,279 agree, 403 settled because one pass listed the
+other's section as also acceptable, 14 genuine disagreements settled by reading the question against the specification (chemistry GCSE 1,
+chemistry A-level 8, GCSE maths 3, Double Award 2; list in _tmp/_pack/ccea-disagreements.json). Net topic changes on the pages: 25 parts.
+Several A-level chemistry/physics/biology multiple-choice and synoptic parts have no good home in their unit's sections (both passes flagged them low);
+they keep a best-fit section.
+CCEA mark schemes print no spec references, so all tags come from a model.
+| course | spec | parts | papers in topic index | gaps |
+|---|---|---|---|---|
+| GCSE Physics | 1210 | 1225 | 30 (Units 1-2, 2018-2026) | 2023 U2F Q4 (shared mark) |
+| GCSE Chemistry | 1110 | 1200 | 29 | 2018 Unit 1 Higher QP not on CCEA's page |
+| GCSE Biology | 1010 | 1029 | 25 | CCEA has no QPs for 2026 Units 1-2 or 2018 U1H; 2019 U2F Q8, 2019 U2H Q11 dropped |
+| A-level Physics | 1210 | 1249 | 36 (AS1, AS2, A2 1, A2 2; 2017-2026 + 2022 reserve) | 2019 A2 1 Q6 |
+| A-level Chemistry | 1110 | 1806 | 36 | parts dropped: 2018 A21 (8), 2019 AS2 (39), 2022 A22 (41), 2022 AS2 (49), 2023 A21 (9), 2023 A22 (17), 2024 A21 (11), 2022 reserve A22 (41) |
+| A-level Biology | 1010 | 1313 | 33 | 2021 AS2 and 2026 AS2 by year only; 2019 A21 Q7, 2023 AS1 Q7 |
+| GCSE Maths | 2210 | 5057 | 158 (M1-M8, Summer 2018-Summer 2026, January and November series too) | see GCSE Maths gaps below |
+| GCSE Double Award (page: Combined Science) | 1370 | 5253 | 175 (B1 C1 P1 B2 C2 P2, March/Nov/Summer 2018-2026) | see Double Award gaps below |
+| A-level Maths | 2210 | 564 | 22 | CCEA's own links are broken (403) for 2019 AS1/AS2/A2 2 and 2021 AS1/AS2/A2 2 QPs: not linked; 2022 AS1 by year only; small drops in 2023-2026 |
+- Practical units (GCSE Unit 3 Booklets A/B; GCE AS 3 / A2 3; Double Award Unit 7 Booklets A/B) are listed By year only, not tagged.
+- GCSE Maths gaps: Summer 2021 M2F QP link broken on CCEA's page (paper not used); November 2026 (12 papers) have no mark schemes yet, By year only;
+  left out (marks do not add up): Nov 2021 M3H, Nov 2021 M4H, Summer 2021 M4H, Summer 2025 M51F, Summer 2025 M61F;
+  questions dropped: Jan20 M1F Q13, Jan20 M2F Q7, Nov22 M1F Q9, Nov22 M2F Q1, Nov23 M1F Q30-31, Nov23 M61F Q8, Nov24 M1F Q5-6, Nov25 M1F Q1-2,
+  Nov25 M82H Q6, S22 M1F Q8, S23 M61F Q1, S25 M62F Q13, S25 M72H Q9, S25 M82H Q3, S26 M1F Q11, S26 M2F Q4, S26 M81H Q3-4, S26 M82H Q1,2,5,6.
+  Modified (MV18/MV24/ML) and Irish-medium versions are not included (Standard only).
+  Topics: the spec does not number its content; each unit has three areas (Number and algebra, Geometry and measures, Handling data), our keys
+  monenumber … meightdata (letters only, shown as names). Units are cumulative, so a part on an M8 paper can be tagged to M1-M8 content
+  (paper_topics in units-maths-gcse.json). Template: kit/template-ccea-gcse-maths.txt. All three CCEA GCSE maths mini-lessons link from each unit.
+- Double Award gaps: mark schemes with no QP on CCEA's page: Nov 2019 B1F, Summer 2026 B2F and P2H, Summer 2019 Unit 7 Physics B F;
+  March 2020 P1F QP is only under a non-standard link (/sites/default/files/filefield_paths/...), not used; duplicates on CCEA's page ignored
+  (March 2024 P1F QP, Summer 2021 7 Chem A H, Summer 2024 7 Phys B H MS and F QP: first copy used; not checked which is right);
+  November 2026 B1/C1/P1 (6 papers) no mark schemes yet; left out: March 2018 B1H; questions dropped: M18 B1F Q8, M18 P1F Q5, M22 B1H Q3,
+  M23 C1F Q4, M23 C1H Q4, M26 B1F Q7, M26 B1H Q2, N22 B1F Q6, N22 B1H Q7-9, N23 B1H Q6-8, N24 B1H Q3,7-9, N24 C1H Q6, N25 B1F Q2,
+  S18 B1H Q7-10, S19 B1F Q4, S19 C2H Q3-5, S21 B2H Q8, S21 C1H Q6, S26 B1H Q5.
+  Codes: CCEA's statement numbers with the subject letter in front (B1.2.3 = Biology 1.2.3; section B1.2). Speclists come from the spec text
+  (make_units_da.py; tiers and titles from spec-v3, counts checked per section). No DA mini-lessons exist, so none are linked.
+- GCSE sciences tag at statement level (stmt, e.g. 1.2.17; unnumbered prescribed practicals get our code 1.7.pp1) and show the section (1.2).
+  GCE sciences tag at section level (4.3). GCE Maths topics are unnumbered in the spec: our own lower-case keys (asalgebra…) shown as names only.
+- Builder change (10 Dec): SERIES_ORDER puts "Summer Reserve 2022" after "Summer 2022" (it was a tie, so the order flipped between builds).
+  Note: past-papers/gcse/computer-science/aqa/index.html also has a tied series order and can differ between builds (pre-existing).
+- By-year columns on CCEA A-level pages list A2 before AS (alphabetical); cosmetic, not fixed.
+
+## How CCEA works (tools/past-papers/ccea/)
+- Catalogue: CCEA's past-papers page loads /sites/default/files/qualification/<id>.json, which scripts cannot fetch (403).
+  Ids: Physics 575, Chemistry 468, Biology 7, Double Award 584, GCSE Maths 504, GCE Biology 43, GCE Chemistry 467, GCE Physics 574, GCE Maths 502.
+  In the built-in browser, the JSON is encoded compactly (dir + title dictionary + codes) and copied into catalogue-<course>.txt, checked by SHA-256
+  against the browser copy. The PDFs download with plain curl. Spec PDFs: /downloads/docs/Specifications/... (texts in _tmp/ccea-specs/).
+- Parser changes 10 Dec (evening), gated to --scheme maths/da, so sciences and GCE are unaffected (GCSE Physics/Chemistry/Biology rerun: parts and papers identical):
+  maths: MS labels "10 b54" at the margin; QP labels "11 6% of…" and right-shifted pages; "[3]]" typo; MS label lost in the text layer → next margin number (q+2) accepted;
+  da: the tick glyph "tick [3] in/to" is not a mark; maths and da: each question's marks are checked against the mark scheme's printed question total (mismatch → question dropped).
+  All schemes: the pdfplumber white-mark scan is cached beside each text file (<txt>.vis.json, keyed by PDF size) so reruns fit in a 3-minute call.
+- Parser: ccea_pipeline.py --scheme sci3|gce|maths|da (run.sh in each _tmp/ccea-<course>/). It skips white (unprinted) "[n]" marks,
+  periodic-table pages and pages after "THIS IS THE END OF THE QUESTION PAPER", counts table-cell marks, gives Section A multiple choice 1 mark each,
+  reads MCQ answer keys in mark schemes, and refuses CCEA links that return an error page.
+  After any parser change, check Physics/Chemistry/Biology GCSE outputs are unchanged (see /tmp/regress.sh pattern: rerun and compare JSON).
+- Units/speclists: make_units.py (GCSE, from classcraft/_data/spec-v3), make_units_gce.py (+ titles-*.json), make_units_gce_maths.py.
+- Tagging: kit/template-ccea-sci.txt (GCSE, statement codes) and template-ccea-gce.txt (GCE, section codes); merge with ccea_finalize_single.py.
+
+## Next: build order (agreed 15 Dec 2026, by entry numbers and how well each subject sorts by topic)
+Entry figures: Ofqual provisional entries, England, summer 2026. Before each build, check how many years of papers each board
+has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board leads the subject; report any gaps.
+1. DONE 16 Dec: GCSE Geography AQA (8035), Edexcel B (1GB0), OCR B (J384).
+2. A-level Further Maths: AQA, Edexcel, OCR. Entries 20,340. Small, but reuses the maths set-up almost unchanged.
+3. A-level Economics (AQA, Edexcel A, OCR) and A-level Business (AQA, Edexcel). Entries 46,365 and 43,395.
+4. A-level Sociology: AQA (effectively the only board). Entries 41,840.
+5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.
+6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
+7. GCSE History (Edexcel, AQA), indexed by option. Entries 295,095. Many options per board, so more work.
+Later: CCEA versions of the above. Leave out: GCSE English Language (same question types every year, a topic index adds little),
+AP (College Board refuses use with AI, so tagging would have to be by hand), IB (papers not free), Art, PE, languages (coursework/audio).
+Every new course: one Opus pass plus a low-confidence re-check (TAGGING POLICY above); pending_check stays true.
+
+## CCEA upkeep
+- GCSE Maths and Double Award done 10 Dec (catalogue-maths-gcse.txt, catalogue-double-award-gcse.txt; Standard papers only).
+- When CCEA posts the November 2026 mark schemes, re-read both catalogues in the browser and rerun (_tmp/ccea-<course>/run.sh, then tag only new parts).
+- GCSE Computer Science (AQA, OCR, Edexcel): no Fable pass (policy above); at most a low-confidence re-check if Billy wants it.
+
+## Tagging kit (this folder)
+- Packets: mkpack_psy.py <m-json> <workdir with txt/<id>_QP.txt> <outprefix> - <maxparts>. m-json parts need _new=True plus section and topic keys (may be empty).
+- Agent prompt: "Read your full task instructions from template-X.txt and follow them exactly. SPECLIST: … PACKET: … OUTFILE: …"
+- Output: [{paper, part, primary, also_ok, confidence}].
+- Copy the kit to /tmp/tag (templates) and /tmp/tag2 (mkpack scripts) before use; the templates refer to those paths.
+- The builder's tagging note claims a second check only if the tagging string contains "checked".
+
+## Running long jobs on Billy's Mac shell
+- Background processes are killed when a device_bash call ends; run run.sh in the foreground with `timeout 172` and rerun (downloads and the white-mark scan are cached).
+- Prefetch PDFs in parallel: exec the pipeline up to "# 2. download" to list URL/file pairs, then xargs -P 10 curl (see 10 Dec session).
+- Tagging agents run in the cloud container: tar packets + speclists + templates, stage, extract to /tmp/tag, run up to 20 agents at once, tar /tmp/tag/out back.
