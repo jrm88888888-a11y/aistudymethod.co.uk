@@ -165,7 +165,15 @@ def mission_info(path):
         label, q = labels.get(mid, ('Mission ' + mid[1:], ''))
         out.append([label, q, _minutes(w, qs), int(mid[1:])])
         prev = ci
+    # the "Final questions" after the last Mission check (progress.js: plan.tail, buildMissions):
+    # minutes added to the whole-lesson total, so the assign panel off the lesson page shows the
+    # same figure as the lesson itself (site audit V05, 16 Dec 2026)
+    import math
+    tail = [b for _, b in screens[prev + 1:fin]]
+    tw = sum(_words(sc) for sc in tail); tq = sum(_questions(sc) for sc in tail)
+    mission_info.tail = max(0, 5 * int(math.floor((tw / 130 + tq * 0.75) / 5 + 0.5))) if (tw > 40 or tq) else 0
     return out or None
+mission_info.tail = 0
 
 MEASURED = {}
 _mm = os.path.join(OUT, 'mission-minutes.json')
@@ -279,6 +287,7 @@ for (subj, level, board), slugs in sorted(groups.items()):
         stats['lesson_quiz'] += q
         rows.append([s, title, has, q] + ([stem] if stem else []))
     hooks, verify, missions = {}, [], {}
+    tails = {}
     for r in rows:
         stem = r[4] if len(r) > 4 else f'{key}-{r[0]}'
         hi = hook_info(os.path.join(ADV, stem + SUF))
@@ -287,6 +296,7 @@ for (subj, level, board), slugs in sorted(groups.items()):
         if mi:
             mi = with_measured(stem, mi)
             missions[r[0]] = mi; stats['lesson_missions'] += 1
+            if mission_info.tail: tails[r[0]] = mission_info.tail
             stats['missions_measured'] += sum(1 for x in mi if len(x) > 4)
         if f'{key}-{r[0]}' in VERIFY: verify.append(r[0])
     stats['lesson_hook'] += len(hooks)
@@ -301,6 +311,7 @@ for (subj, level, board), slugs in sorted(groups.items()):
         out['o'] = [r[0] for r in rows if any(r[0] == g[1] for g in guide)]
     if hooks: out['h'] = hooks
     if missions: out['m'] = missions
+    if tails: out['e'] = tails          # {slug: minutes of final questions after the last mission}
     if verify: out['v'] = verify
     if level == 'ks3' and kind == 'board' and len(atopics) * 2 < len(rows):
         out['af'] = 0

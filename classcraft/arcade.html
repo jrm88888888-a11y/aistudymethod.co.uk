@@ -906,6 +906,16 @@ const LEGACY_PX = { 'MOB QUIZ':'mob-quiz', 'MEMORY MATCH':'memory', 'TIMELINE':'
 
 /* ───────────────────────── state ───────────────────────── */
 const state = { subject: null, level: null, board: null, topic: null };
+/* Class work (a teacher's assign or class-session link, utm_source=assign): remembered for
+   this tab. Higher or Lower pads a topic with numbers from other topics, so it stays
+   locked in class work, where every card must be on the set topic (site audit V09, Dec 2026). */
+const ASSIGNED = (() => {
+  try {
+    // a single-step assignment carries utm_source=assign; a class-session step arrives from teach/session.html
+    if (/[?&]utm_source=assign\b/.test(location.search) || /\/teach\/session\.html/.test(document.referrer || '')) sessionStorage.setItem('aism-assigned', '1');
+    return sessionStorage.getItem('aism-assigned') === '1';
+  } catch (e) { return false; }
+})();
 let vocabPack = null;   // fetched lazily per subject+level
 
 const $ = id => document.getElementById(id);
@@ -1190,13 +1200,13 @@ function renderCabinets() {
     // Higher or Lower needs the topic's own numericals (t.hl, Dec 2026).
     const noSeq = g.needsSeq && t && !t.q;
     const noTT = g.needsTT && t && !t.tt;
-    const noHL = g.needsHL && t && !t.hl;
+    const noHL = g.needsHL && t && (!t.hl || ASSIGNED);
     const blocked = noSeq || noTT || noHL;
     const on = unlocked && !blocked;
     return cabinetHtml(g, 'quiz', on,
       best != null ? `HI-SCORE ${best}` : (on ? 'NEW GAME' : 'HI-SCORE —'),
       noSeq ? 'No true order for this topic' : noTT ? 'Question bank still being deepened'
-        : noHL ? 'No numbers for this topic yet' : undefined);
+        : noHL ? (t.hl ? 'Mixes topics, so not in class work' : 'No numbers for this topic yet') : undefined);
   };
   const termsCell = g => cabinetHtml(g, 'terms', unlocked && packReady,
     packReady ? (termCount() + ' TERMS LOADED') : 'HI-SCORE —',
@@ -1236,7 +1246,7 @@ function renderCabinets() {
     $('teaser-note').hidden = true;
   }
   renderNextRung(unlocked ? t : null,
-    g => !((g.needsSeq && t && !t.q) || (g.needsTT && t && !t.tt) || (g.needsHL && t && !t.hl)), !!packReady);
+    g => !((g.needsSeq && t && !t.q) || (g.needsTT && t && !t.tt) || (g.needsHL && t && (!t.hl || ASSIGNED))), !!packReady);
 
   document.querySelectorAll('#grid-featured .cabinet, #grid-quiz .cabinet, #grid-terms .cabinet').forEach(b =>
     b.addEventListener('click', () => { if (b.classList.contains('enabled')) launch(b.dataset.kind, b.dataset.id); }));

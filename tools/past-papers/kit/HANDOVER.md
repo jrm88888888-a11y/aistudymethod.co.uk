@@ -195,3 +195,9 @@ Every new course: one Opus pass plus a low-confidence re-check (TAGGING POLICY a
 - Background processes are killed when a device_bash call ends; run run.sh in the foreground with `timeout 172` and rerun (downloads and the white-mark scan are cached).
 - Prefetch PDFs in parallel: exec the pipeline up to "# 2. download" to list URL/file pairs, then xargs -P 10 curl (see 10 Dec session).
 - Tagging agents run in the cloud container: tar packets + speclists + templates, stage, extract to /tmp/tag, run up to 20 agents at once, tar /tmp/tag/out back.
+
+## 16 Dec 2026: two changes made directly to the built pages (site audit V14, V18)
+
+- **Tier in the link and "Copy link" (V14).** The page script now reads `?tier=F|H`, writes it to the address bar when a tier is chosen, and adds a "Copy link" button to each topic card. The change is in `build-past-papers.py` (page template) and was applied to all 54 built pages with the same text replacement, so a rebuild keeps it.
+- **AQA A-level Psychology, Research Methods links (V18).** In `past-papers/a-level/psychology/aqa/index.html` the four 3.2.3 sections now link to Part 1; Parts 2 and 3; Part 4; Part 4 `#m3`. This was edited in the built page only: the units file that holds each subsection's `lesson` was not in the site folder. **Make the same change in that units file before rebuilding this course, or the rebuild will put all four links back to Part 1.** The builder allows one `lesson` per subsection, so the second link on 3.2.3.1 (Part 3) needs either a builder change or to be dropped.
+- Still to do (January): the other 59 links that point at part 1 of a multi-part lesson.

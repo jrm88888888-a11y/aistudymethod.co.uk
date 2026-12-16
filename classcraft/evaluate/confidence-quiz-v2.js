@@ -230,7 +230,7 @@
         var isFlag=o.flag>0;
         html+='<div class="prio'+(isFlag?'':' gap')+'"><div class="pt">'+(isFlag?'⚠️ ':'📚 ')+esc(loDisplay(o.id))+'</div>'
           +'<div class="pd">'+(isFlag
-              ? 'You were confident but got '+(o.total-o.correct)+'/'+o.total+' wrong — re-learn this carefully, it\'s a likely misconception.'
+              ? 'You missed '+(o.total-o.correct)+' of '+o.total+' and felt sure about '+((o.total-o.correct)===1?'it':o.flag===(o.total-o.correct)?(o.flag===2?'both':'all '+o.flag):o.flag+' of them')+'. Re-learn this carefully: a sure-but-wrong answer is a likely misconception.'
               : 'Scored '+o.correct+'/'+o.total+' — a knowledge gap worth targeting.')
           +'</div></div>';
       });

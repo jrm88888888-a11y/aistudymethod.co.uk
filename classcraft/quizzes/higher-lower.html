@@ -213,6 +213,25 @@
     `;
   }
 
+  // Class work (teacher's assign / class-session link; flag set by arcade.html): every card
+  // must be on the set topic, so no cards from other topics and no subject-wide pack (V09).
+  let ASSIGNED = false;
+  try { ASSIGNED = sessionStorage.getItem('aism-assigned') === '1' || /[?&]utm_source=assign\b/.test(location.search); } catch (e) {}
+  function classWorkOnly() {
+    let ret = '';
+    try { ret = sessionStorage.getItem('aism-arcade-return') || ''; } catch (e) {}
+    root.innerHTML = `
+      <div class="ar-badge">V · Verify · Higher or Lower</div>
+      <h1 class="ar-title">${E(topic)}</h1>
+      <div class="ar-card" style="text-align:center;padding:40px 28px;">
+        <div style="font-size:48px;line-height:1;margin-bottom:14px">⚖️</div>
+        <h2 style="font-size:1.3rem;margin:0 0 8px">Not part of class work</h2>
+        <p style="color:var(--ar-text2);margin:0 0 18px;font-size:15px;">Higher or Lower mixes numbers from other topics. Pick another game for this topic.</p>
+        <a class="ar-btn" href="../arcade.html${E(ret)}">Back to arcade</a>
+      </div>
+    `;
+  }
+
   const ownCards = ((spec && spec.numericals) || []).map(n => toCard(n, topic)).filter(Boolean);
   if (!spec || ownCards.length === 0) {
     inProduction('Higher or Lower needs authored numerical questions with genuinely numeric answers for this topic. That set hasn’t been written at the required depth yet.');
@@ -249,7 +268,7 @@
     if (s !== stem) candidates.add(s);
   }
   const prefixKey = Object.keys(SIBLING_HINTS).find(k => stem.startsWith(k + '-'));
-  if (prefixKey) {
+  if (prefixKey && !ASSIGNED) {
     shuffle(SIBLING_HINTS[prefixKey]).slice(0, 10).forEach(t => {
       const s = `${prefixKey}-${t}-adventure-1`;
       if (s !== stem) candidates.add(s);
@@ -274,7 +293,7 @@
 
   // Backfill from the subject+level number pool (every authored numerical
   // across the subject) so a thin topic still gets a full comparison chain.
-  if (pool.length < 12 && spec && spec.subject && spec.level) {
+  if (!ASSIGNED && pool.length < 12 && spec && spec.subject && spec.level) {
     try {
       const r = await fetch(`../arcade/numbers/${encodeURIComponent(spec.subject)}-${encodeURIComponent(spec.level)}.json`);
       if (r.ok) {
@@ -291,6 +310,7 @@
     } catch (e) { /* pool is optional — fall through to the gate */ }
   }
 
+  if (ASSIGNED && pool.length < 3) { classWorkOnly(); return; }
   if (pool.length < 3) {
     inProduction('Higher or Lower needs at least three numerical answers from this topic and its sibling topics to build a fair comparison chain. Not enough have been authored yet.');
     return;
@@ -399,7 +419,7 @@
     return `
       <div class="ar-badge">V · Verify · Higher or Lower</div>
       <h1 class="ar-title">${E(topic)}</h1>
-      <p class="ar-sub">Each card is a real question from the syllabus. Is its answer higher or lower than the line? Every correct call grows the pot — bank it, or push your luck.</p>
+      <p class="ar-sub">Each card is a real question from the syllabus${ASSIGNED ? '' : ', mixed from across the subject'}. Is its answer higher or lower than the line? Every correct call grows the pot — bank it, or push your luck.</p>
       <div class="ar-meta">${E([level, subj].filter(Boolean).join(' · '))} · ${E(metaTail)} · ${pool.length} facts in play</div>
     `;
   }

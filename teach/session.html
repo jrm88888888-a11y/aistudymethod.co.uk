@@ -32,6 +32,7 @@
   .cs-go { flex-shrink:0; font-weight:600; font-size:14px; color:var(--accent); white-space:nowrap; }
   .cs-step.done .cs-num { background:var(--accent); color:#fff; }
   .cs-step.done .cs-go { color:var(--text-muted); }
+  .cs-step.opened .cs-go { color:var(--text-muted); }
   .cs-foot { margin-top:26px; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14px; }
   .cs-foot a { color:var(--accent); font-weight:600; text-decoration:none; }
   .cs-tbtn { background:var(--bg-card); border:1.5px solid var(--text-primary); border-radius:10px; padding:8px 14px; font:600 14px 'DM Sans',sans-serif; cursor:pointer; color:var(--text-primary); }
@@ -61,14 +62,14 @@
   <div class="cs-label">Class session</div>
   <h1 id="csTitle">Loading…</h1>
   <p class="cs-course" id="csCourse"></p>
-  <p class="cs-how">Do the steps in order. Each one opens in a new tab: when you finish it, come back here for the next.</p>
+  <p class="cs-how">Do the steps in order. Each one opens in a new tab: when you finish it, come back here for the next. A tick means finished on this device.</p>
   <ol class="cs-steps" id="csSteps"></ol>
   <div class="cs-foot">
     <button type="button" class="cs-tbtn" id="csAssign" hidden>👩‍🏫 Teachers: assign this</button>
     <a id="csCourseLink" href="/teachers.html" hidden>All lessons for this course →</a>
   </div>
 </main>
-<script src="/classcraft/quizzes/assign.js?v=20261106b"></script>
+<script src="/classcraft/quizzes/assign.js?v=20261216"></script>
 <script>
 (function () {
   "use strict";
@@ -105,28 +106,55 @@
         st.url += "#m" + mn;
         st.label += " · " + mi.label + " only" + (mi.minutes ? " (" + (mi.measured ? "" : "~") + mi.minutes + " min)" : "");
       });
+      // the quiz and the games cover the whole topic, not just that mission: say so (site audit V06)
+      if (mi) steps.forEach(function (st) { if (st.id !== "lesson" && !/unit/.test(st.label)) st.label += " · whole topic"; });
     }
     document.title = "Class session: " + row[1] + " — Velvet Study";
     document.getElementById("csTitle").textContent = row[1];
     document.getElementById("csCourse").textContent = data.d;
-    var done = getDone();
+    /* Step states (site audit V26). "Opened" only says the link was followed. "Done" comes
+       from what this browser has stored: the lesson's finished missions (aism-lp, written
+       by progress.js) and the quiz's saved result (cq2:…). Games keep no finish record, so
+       they stay at "Opened". Nothing is sent anywhere. */
+    function lessonState(st) {
+      try {
+        var m = /([a-z0-9-]+)-mini-lesson\.html/.exec(st.url), lp = JSON.parse(localStorage.getItem("aism-lp") || "{}");
+        var e = m && lp.l && lp.l[m[1]];
+        if (!e) return null;
+        if (mn) return e.mm && e.mm["m" + mn] ? "done" : null;
+        if (e.f) return "done";
+        var got = e.mm ? Object.keys(e.mm).length : 0;
+        return got && e.mn ? got + " of " + e.mn + " missions" : null;
+      } catch (err) { return null; }
+    }
+    function stepState(st) {
+      if (st.id === "lesson") return lessonState(st);
+      if (st.id === "quiz") { try { return localStorage.getItem("cq2:" + data.s + "-" + data.l + "-" + data.b + "-" + t) ? "done" : null; } catch (err) { return null; } }
+      return null;
+    }
     var ol = document.getElementById("csSteps");
-    ol.innerHTML = steps.map(function (st, i) {
-      var d = done.indexOf(st.id) >= 0;
-      return '<li class="cs-step' + (d ? " done" : "") + '" data-id="' + st.id + '"><a href="' + esc(local(st.url)) +
-        '" target="_blank" rel="noopener"><span class="cs-num">' + (d ? "✓" : i + 1) + '</span><span class="cs-body"><strong>' +
-        esc(st.lead) + "</strong><span>" + esc(st.label) + '</span></span><span class="cs-go">' + (d ? "Opened" : "Open ↗") + "</span></a></li>";
-    }).join("");
+    function render() {
+      var opened = getDone();
+      ol.innerHTML = steps.map(function (st, i) {
+        var state = stepState(st), d = state === "done", o = opened.indexOf(st.id) >= 0;
+        return '<li class="cs-step' + (d ? " done" : o ? " opened" : "") + '" data-id="' + st.id + '"><a href="' + esc(local(st.url)) +
+          '" target="_blank" rel="noopener"><span class="cs-num">' + (d ? "✓" : i + 1) + '</span><span class="cs-body"><strong>' +
+          esc(st.lead) + "</strong><span>" + esc(st.label) + '</span></span><span class="cs-go">' +
+          (d ? "Done" : state ? esc(state) : o ? "Opened" : "Open ↗") + "</span></a></li>";
+      }).join("");
+    }
+    render();
     ol.addEventListener("click", function (e) {
       var li = e.target.closest && e.target.closest(".cs-step");
       if (!li) return;
       var id = li.getAttribute("data-id"), list = getDone();
       if (list.indexOf(id) < 0) { list.push(id); setDone(list); }
-      li.classList.add("done");
-      li.querySelector(".cs-num").textContent = "✓";
-      li.querySelector(".cs-go").textContent = "Opened";
+      if (!li.classList.contains("done")) { li.classList.add("opened"); if (/^Open/.test(li.querySelector(".cs-go").textContent)) li.querySelector(".cs-go").textContent = "Opened"; }
       A.track("Class session: step opened", { step: id });
     });
+    // back from a step's tab: show what has been finished since
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") render(); });
+    window.addEventListener("focus", render);
 
     var cl = document.getElementById("csCourseLink");
     cl.href = "/teach/" + c + ".html"; cl.textContent = "All " + data.d + " lessons →"; cl.hidden = false;

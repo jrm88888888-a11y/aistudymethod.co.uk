@@ -54,6 +54,41 @@
   else document.addEventListener("DOMContentLoaded", shuffleOpts);
 })();
 
+/* Keep answer marks out of the accessible name of quick-check options. Every option
+   carries <span class="mk">✅/❌</span>, hidden only with opacity:0, so a screen
+   reader announced which option was right before the pupil chose. The marks are
+   decoration: hide them from assistive technology, and make the feedback box a
+   polite live region so "Correct!" / "Not quite" is announced after an answer.
+   Also covers options a lesson renders later (classify, sort and so on).
+   Added 2026-12-16 (site audit V41). */
+(function () {
+  "use strict";
+  function fix(root) {
+    if (!root || !root.querySelectorAll) return;
+    var m = root.querySelectorAll(".mk:not([aria-hidden])"), i;
+    for (i = 0; i < m.length; i++) m[i].setAttribute("aria-hidden", "true");
+    var f = root.querySelectorAll(".feedback:not([aria-live])");
+    for (i = 0; i < f.length; i++) { f[i].setAttribute("aria-live", "polite"); f[i].setAttribute("aria-atomic", "true"); }
+  }
+  function start() {
+    fix(document);
+    if (!window.MutationObserver || !document.body) return;
+    new MutationObserver(function (recs) {
+      for (var r = 0; r < recs.length; r++) {
+        var a = recs[r].addedNodes;
+        for (var k = 0; k < a.length; k++) {
+          var el = a[k];
+          if (el.nodeType !== 1) continue;
+          if (el.classList && el.classList.contains("mk") && !el.hasAttribute("aria-hidden")) el.setAttribute("aria-hidden", "true");
+          fix(el);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState !== "loading") start();
+  else document.addEventListener("DOMContentLoaded", start);
+})();
+
 /* lesson-nav.js — persistent section rail + progress for Learn mini-lessons.
    Drop-in (like share-score.js). Auto-detects teaching screens (no per-lesson
    edits) and shows a side list that brightens as the student advances and lets
@@ -277,7 +312,7 @@
     s.defer = true;
     document.head.appendChild(s);
     var a = document.createElement("script");          // teacher "assign this" button
-    a.src = base + "assign.js?v=20261130";
+    a.src = base + "assign.js?v=20261216";
     a.defer = true;
     document.head.appendChild(a);
     var p = document.createElement("script");          // lesson progress, coins and ticks

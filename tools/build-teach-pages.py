@@ -160,14 +160,14 @@ def indexable(course, slug, stem=None):
     return bool(m) and m.group(1).endswith('/' + f)
 
 
-def board_label(level, board, spec):
+def board_label(level, board, spec, subject=None):
     bd = spec['boardDisplay'] if spec else board.upper()
     if level == 'ibdp':
         return bd.replace('IB ', '')
     if level == 'ks3':
         return 'National Curriculum'
     if level == 'ap':   # the course name ("AP Physics 1"), from lesson-next data when the spec says "College Board"
-        return AP_LABEL.get(board) or bd
+        return AP_LABEL.get((subject, board)) or bd   # keyed by subject too: AP Biology and AP Chemistry share the board "collegeboard"
     return bd
 
 
@@ -231,7 +231,7 @@ def main():
                 print(f'{k}: no indexable lessons, no page'); continue
             d['t'] = kept
             courses[k] = d
-            if d['l'] == 'ap': AP_LABEL[d['b']] = d['d']
+            if d['l'] == 'ap': AP_LABEL[(d['s'], d['b'])] = d['d']
     by_sl = collections.defaultdict(list)   # (subject, level) -> [course keys]
     for k, d in courses.items():
         by_sl[(d['s'], d['l'])].append(k)
@@ -324,8 +324,8 @@ def main():
         boards = ''
         if len(sibs) > 1:
             chips = ''.join(
-                f'<span>{e(board_label(courses[s]["l"], courses[s]["b"], SPECS.get(s)))}</span>' if s == k else
-                f'<a href="/teach/{s}.html">{e(board_label(courses[s]["l"], courses[s]["b"], SPECS.get(s)))}</a>'
+                f'<span>{e(board_label(courses[s]["l"], courses[s]["b"], SPECS.get(s), courses[s]["s"]))}</span>' if s == k else
+                f'<a href="/teach/{s}.html">{e(board_label(courses[s]["l"], courses[s]["b"], SPECS.get(s), courses[s]["s"]))}</a>'
                 for s in sibs)
             boards = f'<h2 class="tc-h2">{"Other AP courses" if d["l"] == "ap" else "Other exam boards"}</h2><div class="tc-boards">{chips}</div>'
 
@@ -417,7 +417,7 @@ def main():
         for s in subjects:
             ks = by_sl[(s, lv)]
             sd = (SPECS.get(ks[0]) or {}).get('subjectDisplay', s.replace('-', ' ').title())
-            chips = ''.join(f'<a href="/teach/{k}.html">{e(board_label(lv, courses[k]["b"], SPECS.get(k)) if lv != "ks3" else "All topics")}'
+            chips = ''.join(f'<a href="/teach/{k}.html">{e(board_label(lv, courses[k]["b"], SPECS.get(k), courses[k]["s"]) if lv != "ks3" else "All topics")}'
                             f' <small style="opacity:.7">({len(courses[k]["t"])})</small></a>' for k in ks)
             rows += f'<div class="tc-subj"><b>{e(sd)}</b><div class="tc-boards">{chips}</div></div>'
         if lv == 'ap':   # AP: unit/topic-labeled lessons to assign alongside AP Classroom, plus the College Board notice
@@ -614,7 +614,7 @@ def link_revise_pages(courses):
         if len(ks) == 1:
             links = f'<a href="/teach/{ks[0]}.html" style="font-weight:600">{e(courses[ks[0]]["d"])} teaching resources →</a>'
         else:
-            links = ' · '.join(f'<a href="/teach/{k}.html" style="font-weight:600">{e(board_label(lv, courses[k]["b"], SPECS.get(k)))}</a>' for k in ks)
+            links = ' · '.join(f'<a href="/teach/{k}.html" style="font-weight:600">{e(board_label(lv, courses[k]["b"], SPECS.get(k), courses[k]["s"]))}</a>' for k in ks)
         block = (f'{TL_START}<div class="teach-link" style="max-width:860px;margin:2rem auto;padding:14px 18px;border:1px solid rgba(124,92,191,.25);'
                  f'border-radius:12px;background:rgba(124,92,191,.05);font-size:15px;line-height:1.6">'
                  f'<b>Teaching {e(who)}?</b> Free interactive lessons to set as class work, homework or cover. No student login needed. {links}</div>'

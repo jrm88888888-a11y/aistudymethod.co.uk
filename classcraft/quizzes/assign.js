@@ -88,17 +88,25 @@
     return null;
   }
 
+  var UNIT_GAMES = { "physics-gcse-aqa/electricity": 1, "physics-gcse-aqa/atomic-structure": 1 };
+
   /* All three steps for a topic, each with ok = available, or why not. Games
      count only when the arcade has this exact topic. */
   function stepOptions(group, data, slug) {
     var row = rowFor(data, slug);
     if (!row) return [];
     var q = "subject=" + data.s + "&level=" + data.l + "&board=" + data.b + "&topic=" + encodeURIComponent(slug);
+    // Lessons that cover a whole unit while the arcade topic with the same slug is one
+    // sub-section of it ("Electricity" lesson, arcade topic "Domestic uses and safety"):
+    // open the course shelf so the pupil picks from the unit's topics (site audit V06,
+    // stopgap until lessons are mapped to arcade topics section by section).
+    var unit = !!UNIT_GAMES[group + "/" + slug];
+    var gq = unit ? "subject=" + data.s + "&level=" + data.l + "&board=" + data.b : q + "&at=top";
     return [
       { id: "quiz", label: "Confidence quiz", lead: "Check what you know", url: SITE + "/classcraft/evaluate/confidence-quiz-v2.html?" + q,
         ok: !!row[3], why: "No quiz for this topic yet" },
       { id: "lesson", label: "Mini-lesson", lead: "Learn it", url: lessonUrl(group, slug), ok: true, why: "" },
-      { id: "games", label: "Revision games", lead: "Practise it", url: SITE + "/classcraft/arcade.html?" + q + "&at=top",
+      { id: "games", label: unit ? "Revision games · pick a topic from this unit" : "Revision games", lead: "Practise it", url: SITE + "/classcraft/arcade.html?" + gq,
         ok: !!(row[2] && data.a), why: data.a ? "No games matched to this topic yet" : "No games for this course yet" }
     ];
   }
@@ -123,12 +131,14 @@
     } catch (e) {}
     var rows = data && data.m && data.m[slug];
     if (!rows || !rows.length) return [];
-    return rows.map(function (r, i) { return { n: r[3] || i + 1, label: r[0], question: r[1] || "", minutes: r[2], measured: !!r[4] }; });
+    var list = rows.map(function (r, i) { return { n: r[3] || i + 1, label: r[0], question: r[1] || "", minutes: r[2], measured: !!r[4] }; });
+    list.tail = (data.e && data.e[slug]) || 0;   // minutes of final questions after the last mission (course JSON "e")
+    return list;
   }
   function missionTotal(list) {
     // on the lesson page progress.js knows the whole-lesson figure (missions + final questions); elsewhere sum the missions
     try { if (list.length && list[0].onPage && window.AismProgress && window.AismProgress.missionTotalMinutes) return window.AismProgress.missionTotalMinutes(); } catch (e) {}
-    var t = 0; list.forEach(function (m) { t += m.minutes || 0; }); return t;
+    var t = list.tail || 0; list.forEach(function (m) { t += m.minutes || 0; }); return t;   // same whole-lesson figure as the lesson page
   }
   function minsText(m) { return (m.measured ? "" : "~") + m.minutes + " min"; }
   function totalText(list) { return (list.every(function (m) { return m.measured; }) ? "" : "~") + missionTotal(list) + " min"; }
@@ -356,7 +366,11 @@
       if (!sel) { get.textContent = "Tick at least one."; return; }
       var part = sel.mission ? " (" + esc(sel.mission.label) + " of the mini-lesson, " + minsText(sel.mission) + ")" : "";
       if (sel.kind === "session") {
-        var names = sel.ids.map(function (id) { return options.filter(function (x) { return x.id === id; })[0].label.toLowerCase(); });
+        // one mission chosen: the quiz and the games still cover the whole topic, so say so
+        var names = sel.ids.map(function (id) {
+          var nm = options.filter(function (x) { return x.id === id; })[0].label.toLowerCase();
+          return sel.mission && id !== "lesson" ? nm + " (whole topic)" : nm;
+        });
         get.innerHTML = "Students get one page with " + sel.ids.length + " steps: " + esc(names.join(", then ")) + part +
           '. <a href="' + esc(sel.url) + '" target="_blank" rel="noopener">Preview ↗</a>';
       } else if (sel.mission) {

@@ -127,6 +127,9 @@ tr.pp-hide,.pp-card.pp-empty,[data-view][hidden]{display:none}
  var root=document.querySelector('.pp-wrap'), course=root.getAttribute('data-course');
  function track(n,p){try{window.plausible&&window.plausible(n,{props:p})}catch(e){}}
  var tier='all'; try{if(root.querySelector('.pp-tier'))tier=localStorage.getItem('pp-tier')||'all'}catch(e){}
+ // ?tier=F|H in the link wins over the remembered choice, so a shared link opens the same view (site audit V14)
+ try{var qt=(new URLSearchParams(location.search).get('tier')||'').toUpperCase();if(root.querySelector('.pp-tier')&&(qt==='F'||qt==='H'))tier=qt}catch(e){}
+ function viewUrl(id){return location.origin+location.pathname+(tier==='all'?'':'?tier='+tier)+(id?'#'+id:'')}
  function apply(){
   root.querySelectorAll('.pp-tier button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-tier')===tier?'true':'false')});
   root.querySelectorAll('.pp-card').forEach(function(c){
@@ -144,7 +147,7 @@ tr.pp-hide,.pp-card.pp-empty,[data-view][hidden]{display:none}
   });
   root.querySelectorAll('.pp-year [data-tier]').forEach(function(x){x.hidden=!(tier==='all'||x.getAttribute('data-tier')===tier)});
  }
- root.querySelectorAll('.pp-tier button').forEach(function(b){b.addEventListener('click',function(){tier=b.getAttribute('data-tier');try{localStorage.setItem('pp-tier',tier)}catch(e){};apply();track('Past papers: tier',{course:course,tier:tier})})});
+ root.querySelectorAll('.pp-tier button').forEach(function(b){b.addEventListener('click',function(){tier=b.getAttribute('data-tier');try{localStorage.setItem('pp-tier',tier)}catch(e){};apply();try{history.replaceState(null,'',viewUrl()+location.hash)}catch(e){};track('Past papers: tier',{course:course,tier:tier})})});
  root.querySelectorAll('.pp-more').forEach(function(b){b.addEventListener('click',function(){b.closest('.pp-card').classList.add('pp-all');apply()})});
  root.querySelectorAll('.pp-tabs button').forEach(function(b){b.addEventListener('click',function(){
   var v=b.getAttribute('data-show');
@@ -153,6 +156,20 @@ tr.pp-hide,.pp-card.pp-empty,[data-view][hidden]{display:none}
   track('Past papers: view',{course:course,view:v});
  })});
  root.addEventListener('click',function(e){var a=e.target.closest('a[data-ev]');if(a)track('Past papers: open',{course:course,kind:a.getAttribute('data-ev')})});
+ // "Copy link" on each topic card: the link carries the tier and the card, for setting work
+ root.querySelectorAll('.pp-card[id]').forEach(function(c){
+  var h=c.querySelector('.pp-card-h'); if(!h)return;
+  var b=document.createElement('button'); b.type='button'; b.className='pp-copy'; b.textContent='Copy link';
+  b.setAttribute('style','font:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);padding:2px 10px');
+  b.addEventListener('click',function(){
+   var u=viewUrl(c.id);
+   function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy link'},1800)}
+   function old(){try{var t=document.createElement('textarea');t.value=u;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);done()}catch(e){}}
+   try{navigator.clipboard.writeText(u).then(done,old)}catch(e){old()}
+   track('Past papers: copy link',{course:course,tier:tier});
+  });
+  h.appendChild(b);
+ });
  apply();
 })();
 </script>
