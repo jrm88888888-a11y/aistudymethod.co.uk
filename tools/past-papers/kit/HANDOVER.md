@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 16 Dec 2026)
+# Past papers: handover for a new chat (updated 16 Dec 2026, evening: A-level Further Maths added)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 46 courses built (GCSE Geography added 16 Dec: see the Geography section). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 49 courses built (GCSE Geography and A-level Further Maths added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -45,8 +45,34 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the other's code as acceptable, 0 genuine disagreements. 8 AQA parts that offer hot desert OR cold environment are listed under both.
   Pearson Paper 3 low-confidence parts mostly depend on Resource Booklet figures that are not in the text.
 - The builder does not print the "tagging" field, so "(one tagging pass; a second independent check is still pending)" is in tag_basis.
-- Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year); restore them from HEAD
+- Builds reshuffle tied series rows on CCEA GCSE Maths and Combined Science (March/Summer same year; either can flip on any build); restore them from HEAD
   (git show HEAD:<file> > <file>) before giving the push command.
+
+## A-level Further Maths (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| further-maths-a-level-aqa | /past-papers/a-level/further-maths/aqa/ | 7367 v1.1 | June 2019, Nov 2020, Nov 2021, June 2022-2025 | 35 of 35 (+5 sample papers By year only) | 836 | 30 (15 / 14 / 1) |
+| further-maths-a-level-edexcel | /past-papers/a-level/further-maths/edexcel/ | 9FM0 Issue 4 | June 2019, Oct 2020, Nov 2021, June 2022-2025 | 70 of 70 (10 partial) | 1488 | 51 (33 / 18 / 0) |
+| further-maths-a-level-ocr | /past-papers/a-level/further-maths/ocr/ | H245 Version 2 (Oct 2025) | June 2019, Nov 2020, Nov 2021, June 2022-2025 | 42 of 42 (7 partial) | 1117 | 25 (16 / 9 / 0) |
+- Entries (Ofqual Annual Qualifications Market Report 2024-25, data tables Table_10, A level certificates): Pearson 12,630 (69.8%), OCR 3,840 (21.2%: H245 1,900 + MEI H645 1,935), AQA 1,615 (8.9%); total 18,080.
+- Public papers: AQA has no 2018 or June 2026 papers yet (Nov 2021 papers carry "Jun21" footers; AQA's own label kept). Pearson: June 2026 QP/MS need a teacher sign-in (302 to 404), not linked; no 2018 A level series; June 2019 3C/4C also has an "Unused Original" paper (ignored). OCR: June 2019 onwards; June 2026 not posted; Nov 2021 Statistics and June 2019 Statistics have post-exam corrections (the QP is linked, not the correction).
+- Codes: AQA statement codes (A1 … J3, MA-ME, SA-SH, DA-DG), shown under AQA's sections. Edexcel: Pearson numbers 1.1 … per paper, so our codes put the paper first (CP-2.7, FP1-4.2, FS2-5.3, D1-2.2 …). OCR: reference codes; one tag per Subject Content group, named by its first reference (4.02a covers 4.02a-4.02d), as for H240.
+  Card titles are the board's own statement wording, cut to the first clause; titles written by us only where the text layer lost formulae (AQA TITLE / Edexcel TITLE dicts, checked against rendered spec pages). No FM mini-lessons exist, so none are linked.
+- Tools: tools/past-papers/fm_aqa.py (maths_pipeline + 7367 catalogue; "8(b)" without space; "[1 mark]" on the label line; merged-cell MS fallback "text line"),
+  fm_edexcel.py (edexcel_pipeline --maths-al + FM CHANGES: "Qu/Qn/Questi on" MS headers, "1.(a)" and "3. (a)" labels, Decision answer-book copies ignored, roman-first questions "9. (i) (a) … (ii)" (ids 09(i)(a)), letters sharing one mark inside a roman part become one row, fraction lines "6 4 6" are not question rows, label search / previous-part MS fallback, question moved to the page that prints "N."),
+  edexcel/ed_fm_cat.py + edexcel/catalogue-raw-9FM0.json (file names read in the built-in browser: A Level > Mathematics (2017), series by series),
+  fm_ocr.py (ocr_pipeline with the catalogue from ocr/manifest-H245.txt; "Questio n" and "Qn." MS headers; stems pushed right by formulae), further-maths/fm_spec_{aqa,edexcel,ocr}.py (units + speclists),
+  further-maths/fix_shifted_text.py (Pearson June 2019 Paper 1: part of the text layer is in a font shifted by 29 code points; decoded before splitting),
+  further-maths/fm_finalize.py (merge: first pass fm{A,E,O}_*.json, re-check fm{A,E,O}R_*.json, settled-aqa.json; meta-*.json holds tag_basis/tagging and two OCR hand fixes).
+  Templates kit/template-fm{A,E,O}.txt. Work folders _tmp/fm-aqa, _tmp/fm-ed, _tmp/fm-ocr, _tmp/fm-specs, packets _tmp/fm-pack; agent outputs _tmp/_pack/fm-opus-out.tgz.
+- OCR download route this time: Claude in Chrome passed Cloudflare on its own (no tick needed); the A Level panel was saved as a manifest and the PDFs fetched as blobs into ~/Downloads (fmocr-*.pdf, 86 files + spec).
+- Gaps:
+  - Edexcel questions left out (MS rows not found): June 2019 4B Q7-8; Oct 2020 4C Q5; Nov 2021 P2 Q3, 3A Q8, 4C Q1; June 2022 3D Q7; June 2023 P1 Q5 and Q8, P2 Q4-5, 3B Q7; June 2025 4C Q5.
+  - OCR questions/parts left out: June 2019 Y544 Q6(c)-(d); June 2022 Y543 Q8; June 2023 Y545 Q7(b)(iii), Q8(a)(ii); June 2024 Y540 Q8(a), Q9; June 2024 Y545 Q1(b), Q6(b)-(c); June 2025 Y545 Q4(b)(iii), Q8(a); Nov 2020 Y542 Q5(b)(ii).
+  - OCR hand fix: June 2019 Y543 Q5 text order puts (b)(i) before "(b)": the [5] row is 05(b)(i) (renamed in meta-ocr.json).
+  - AQA: none dropped. 1 low part settled by reading (Nov 2021 3M Q8(d) -> MC5).
+  - Pearson Decision papers print spare copies of diagrams; text order on some option papers is jumbled (taggers matched by marks).
+- Builder change (16 Dec): the course template now includes the Fredoka/Nunito preload lines added to every page by commit 6c7af48, so rebuilds reproduce the committed pages; part labels drop the leading zero for "Further Maths" too.
 
 ## CCEA (built 9-10 Dec; second check done 15 Dec: every course now model-double, pending_check removed)
 Second check (15 Dec): a blind Fable pass over the same packets (/tmp/f in the cloud container; outputs f_<course>__<packet>.json, saved on the Mac as
@@ -110,7 +136,7 @@ CCEA mark schemes print no spec references, so all tags come from a model.
 Entry figures: Ofqual provisional entries, England, summer 2026. Before each build, check how many years of papers each board
 has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board leads the subject; report any gaps.
 1. DONE 16 Dec: GCSE Geography AQA (8035), Edexcel B (1GB0), OCR B (J384).
-2. A-level Further Maths: AQA, Edexcel, OCR. Entries 20,340. Small, but reuses the maths set-up almost unchanged.
+2. DONE 16 Dec: A-level Further Maths AQA (7367), Edexcel (9FM0), OCR A (H245). See the Further Maths section.
 3. A-level Economics (AQA, Edexcel A, OCR) and A-level Business (AQA, Edexcel). Entries 46,365 and 43,395.
 4. A-level Sociology: AQA (effectively the only board). Entries 41,840.
 5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.

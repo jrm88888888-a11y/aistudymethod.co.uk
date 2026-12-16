@@ -82,7 +82,7 @@ def build(path, root="."):
 
     def part_label(r):
         # only AQA science papers print a leading zero ("0 3"); AQA maths, Edexcel and OCR print "3"
-        ps = [re.sub(r"^0(?=\d)", "", x) for x in r["parts"]] if d["subject"] in ("Mathematics", "Maths") or d["board"] != "AQA" else r["parts"]
+        ps = [re.sub(r"^0(?=\d)", "", x) for x in r["parts"]] if d["subject"] in ("Mathematics", "Maths", "Further Maths") or d["board"] != "AQA" else r["parts"]
         if len(ps) == 1: return ps[0]
         return f"{ps[0]}–{ps[-1]}"
 
@@ -194,6 +194,8 @@ TEMPLATE = """<!DOCTYPE html>
 <meta property="og:url" content="{canon}">
 <meta property="og:image" content="https://aistudymethod.com/og-share.png?v=20261203">
 <link rel="stylesheet" href="/style.css">
+<link rel="preload" href="/fonts/Fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/lesson-fonts.css?v=20261116">
 <link rel="stylesheet" href="/site-lesson.css?v=20261118">
 <script async src="https://plausible.io/js/pa-y_3K19wHddzHShFk02JEm.js"></script>
