@@ -59,8 +59,8 @@
   var VW_ENGINE_SITE = BASE + "game/index";                                                          // the same files on this site, used if Bunny cannot be reached
   var VW_ENGINE = VW_ENGINE_CDN;
   var VW_PACK = BASE + "game/index.pck";
-  var VW_BUILD = "20261216a";   // (app.js itself: the ?v= in blaster/index.html)               // change whenever index.pck changes
-  var VW_SIZES = { wasm: 39514754, pck: 13175752, worlds: { "2": 1632908, "3": 1154876, "4": 4722060, "5": 2210600, "6": 1199728, "7": 2580884, "8": 2402172, "9": 3132956, "10": 2228968, "11": 826760, "12": 2907640, "13": 2212820, "14": 1054808, "15": 878500, "16": 2116620, "17": 1164920, "18": 898260, "19": 1209244, "20": 1068988, "21": 1151512, "22": 2523888, "23": 1128352, "24": 1036208 }, guns: { "foamer": 729128, "quartz": 789924, "catnip": 1078236, "caffeine": 874708, "melatonin": 870120, "chlorophyll": 884704, "ruby": 223512, "plaster": 264904, "polynet": 344052, "aspirin": 261184, "heavygas": 364632, "bicarb": 275284, "bow": 709328 },   // each world after the first has its own pack, fetched when it is opened
+  var VW_BUILD = "20261216c";   // (app.js itself: the ?v= in blaster/index.html)               // change whenever index.pck changes
+  var VW_SIZES = { wasm: 39514754, pck: 13551664, worlds: { "2": 1632908, "3": 1154876, "4": 4722060, "5": 2210600, "6": 1199728, "7": 2580884, "8": 2402172, "9": 3132956, "10": 2228968, "11": 826760, "12": 2907640, "13": 2212820, "14": 1054808, "15": 878500, "16": 2116620, "17": 1164920, "18": 898260, "19": 1209244, "20": 1068988, "21": 1151512, "22": 2523888, "23": 1128352, "24": 1036208 }, guns: { "foamer": 729128, "quartz": 789924, "catnip": 1078236, "caffeine": 874708, "melatonin": 870120, "chlorophyll": 884704, "ruby": 223512, "plaster": 264904, "polynet": 344052, "aspirin": 261184, "heavygas": 364632, "bicarb": 275284, "bow": 709328 },   // each world after the first has its own pack, fetched when it is opened
     voice: {"common": 892719, "subject-biology": 588834, "subject-chemistry": 546722, "subject-physics": 704295, "world-01": 351811, "world-02": 358427, "world-03": 401542, "world-04": 463966, "world-05": 494303, "world-06": 345887, "world-07": 370316, "world-08": 447381, "world-09": 378403, "world-10": 313617, "world-11": 338998, "world-12": 463656, "world-13": 478437, "world-14": 335934, "world-15": 338837, "world-16": 479738, "world-17": 314797, "world-18": 316774, "world-19": 324960, "world-20": 481034, "world-21": 331513, "world-22": 426335, "world-23": 327041, "world-24": 337347},   // bytes of each voice bundle (game/voice/<name>.zip)
     ambience: {"airfield": 291505, "bones": 399308, "castle": 358983, "cave": 252803, "chip": 295328, "desert": 338798, "fair": 330231, "farm": 351373, "garage": 366957, "harbour": 366054, "island": 349150, "jungle": 379059, "match": 363359, "moon": 298011, "neon": 350261, "reef": 217051, "scrap": 346810, "spring": 391524, "stadium": 350076, "swamp": 350777, "tundra": 353828, "volcano": 269993, "water": 351656, "weld": 396631},   // bytes of each world ambience loop (game/ambience/<theme>.ogg)
     music: { "sailors-chant": 822794, "spacelife-14": 781949, "town-theme": 898921, "lasso-lady": 736725, "snowfall": 490840, "underwater-theme": 1079810, "creepy": 946048, "midnight-drive": 947137, "carnival-rides": 271701, "rhythm-factory": 1174949, "chiptune-level-1": 870810, "factory-ambiance": 952644, "fire-level": 966584, "funky-house": 786640, "joyful-jungle": 1074353, "mysterious": 965289, "beach-sports-theme": 375654, "hyperflight-racing": 665883, "fridge-is-hungry": 915000, "winning-the-race": 1107855 } };   // bytes of each world music track (game/music/<name>.ogg)
@@ -200,12 +200,13 @@
      VW_LEVELS lists the worlds whose levels 2 and 3 are built, with the kind of challenge of each (the game's
      maps_wings.gd; tools/build_wings.py prints this line); every other world has level 1 only.
      KINDS (22 Nov 2026): the name of each kind, what the player does, and the tip shown while the game loads. */
-  var VW_LEVELS = { "4": ["search", "boss"], "5": ["gauntlet", "boss"], "6": ["hunt", "waves"], "7": ["gauntlet", "rescue"], "8": ["hunt", "boss"], "12": ["hunt", "boss"], "13": ["gauntlet", "boss"], "16": ["hunt", "boss"], "20": ["hunt", "boss"], "22": ["gauntlet", "boss"] };
+  var VW_LEVELS = { "1": ["hunt", "siege"], "4": ["search", "boss"], "5": ["gauntlet", "boss"], "6": ["hunt", "waves"], "7": ["gauntlet", "rescue"], "8": ["hunt", "boss"], "12": ["hunt", "boss"], "13": ["gauntlet", "boss"], "16": ["hunt", "boss"], "20": ["hunt", "boss"], "22": ["gauntlet", "boss"] };
   var KINDS = {
     hunt: ["Hunt", "enemies in the new wing carry the pieces", "go through the open gate into the new wing. The enemies with a green cube over them carry the pieces: pop them and pick the pieces up."],
     search: ["Search", "the pieces are hidden in crates in the new wing", "go through the open gate into the new wing. The pieces are hidden inside some of the crates there: break the crates open to find them."],
     gauntlet: ["Gauntlet", "the pieces lie deep in the new wing", "go through the open gate into the new wing. The pieces lie at its far side: get through to them."],
     waves: ["Waves", "survive three waves in the far wing", "go through both gates to the far wing. Three waves come, and pieces arrive each time you clear one."],
+    siege: ["Siege", "two waves, then a boss, in the far wing", "go through both gates to the far wing. Two waves come, and pieces arrive each time you clear one. Then a boss comes with the rest: it drops one each time you wear it down."],
     boss: ["Boss", "a boss in the far wing holds every piece", "go through both gates to the far wing. A boss holds every piece and drops one each time you wear it down. It calls for help twice."],
     rescue: ["Rescue", "free the friends locked in pens in the far wing", "go through both gates to the far wing. Friends are locked in pens: shoot the gold lock on each pen and the friend hands over pieces. Opening a pen sets off an alarm."]
   };
@@ -1092,12 +1093,16 @@
     return "<h3>Particles</h3><p>1 particle = " + coinTxt(PARTICLE_PRICE) + '. Free in the worlds.</p><div class="row">' +
       ["p", "n", "e"].map(function (t) { var k = "buy:" + t; return sure === k ? btn(k, "Spend " + coinTxt(cost, 14) + "?", "sure") : btn(k, "5 " + PNAME[t].toLowerCase() + " &middot; " + cost, "", bal < cost); }).join("") + "</div>";
   }
+  /* An element opened from the Weapons or Shop pop-up remembers it (17 Dec 2026, Billy): closing the element goes back
+     there, so a player can check a few elements and build atoms without starting again from the lobby. */
+  function backTo() { return !drawer ? "" : drawer.kind === "forge" || drawer.kind === "shop" ? drawer.kind : drawer.back || ""; }
+  function closeDrawer() { drawer = drawer && drawer.back ? { kind: drawer.back } : null; sure = ""; render(); }
   function renderDrawer() {
     var d = $("drawer");
     document.body.classList.toggle("vw-drawer", !!drawer);
     d.setAttribute("data-kind", drawer ? drawer.kind : "");
     if (!drawer) { d.classList.remove("open"); return; }
-    d.innerHTML = '<div class="dnav">' + (!FULL || (drawer.kind !== "forge" && drawer.kind !== "shop") ? "" : '<button type="button" data-k="open:forge"' + (drawer.kind === "forge" ? ' class="cur"' : "") + '>Weapons</button><button type="button" data-k="open:shop"' + (drawer.kind === "shop" ? ' class="cur"' : "") + '>Shop</button>') + '<button type="button" class="x" data-k="close" aria-label="Close">&times;</button></div>' + (drawer.kind === "el" ? elementPanel(drawer.n) : drawer.kind === "forge" ? forgePanel() : drawer.kind === "course" ? coursePanel() : drawer.kind === "topics" ? topicsPanel(drawer.n) : drawer.kind === "credits" ? '<h2>Credits and notes</h2><div class="cnotes">' + CREDITS_HTML + "</div>" : shopPanel());
+    d.innerHTML = '<div class="dnav">' + (!FULL || (drawer.kind !== "forge" && drawer.kind !== "shop") ? "" : '<button type="button" data-k="open:forge"' + (drawer.kind === "forge" ? ' class="cur"' : "") + '>Weapons</button><button type="button" data-k="open:shop"' + (drawer.kind === "shop" ? ' class="cur"' : "") + '>Shop</button>') + (drawer.back ? '<button type="button" data-k="close">&larr; Back to ' + (drawer.back === "forge" ? "Weapons" : "the Shop") + "</button>" : "") + '<button type="button" class="x" data-k="close" aria-label="' + (drawer.back ? "Back" : "Close") + '">&times;</button></div>' + (drawer.kind === "el" ? elementPanel(drawer.n) : drawer.kind === "forge" ? forgePanel() : drawer.kind === "course" ? coursePanel() : drawer.kind === "topics" ? topicsPanel(drawer.n) : drawer.kind === "credits" ? '<h2>Credits and notes</h2><div class="cnotes">' + CREDITS_HTML + "</div>" : shopPanel());
     d.classList.add("open");
   }
   function render() {
@@ -1129,7 +1134,7 @@
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("[data-k]"); if (!b || b.disabled) return;
     var k = b.getAttribute("data-k"), parts = k.split(":");
-    if (k === "close") { drawer = null; sure = ""; render(); return; }
+    if (k === "close") { closeDrawer(); return; }
     if (k === "fb") { fbOpen("lobby"); return; }
     if (k === "fbclose") { fbClose(); return; }
     if (k === "fbsend") { fbSend(); return; }
@@ -1137,12 +1142,12 @@
     if (parts[0] === "ft") { fbTicks[parts[1]] = !fbTicks[parts[1]]; fbRender(); return; }
     if (parts[0] === "course") { var change = {}; change[parts[1]] = parts[2]; setCourse(change); render(); return; }
     if (parts[0] === "open") { drawer = { kind: parts[1] }; sure = ""; track("drawer", { which: parts[1] }); render(); return; }
-    if (parts[0] === "el") { drawer = { kind: "el", n: +parts[1] }; sure = ""; render(); return; }
-    if (parts[0] === "elatom") { drawer = { kind: "el", n: +parts[1] }; sure = ""; render(); var ea = $("elAtoms"); if (ea) ea.scrollIntoView({ block: "start" }); return; }
+    if (parts[0] === "el") { drawer = { kind: "el", n: +parts[1], back: backTo() }; sure = ""; render(); return; }
+    if (parts[0] === "elatom") { drawer = { kind: "el", n: +parts[1], back: backTo() }; sure = ""; render(); var ea = $("elAtoms"); if (ea) ea.scrollIntoView({ block: "start" }); return; }
     if (parts[0] === "wsel" || parts[0] === "ssel") { showDet(parts.slice(1).join(":"), true); return; }
     if (parts[0] === "play") { var pl = +parts[2] || 1; if (worldOpen(+parts[1]) && pl <= levelsOf(+parts[1]) && levelOpen(+parts[1], pl)) { setWorld(parts[1]); LEVEL = pl; PRACTICE = null; drawer = null; render(); play(); } return; }
-    if (parts[0] === "topics") { drawer = { kind: "topics", n: +parts[1] }; sure = ""; track("drawer", { which: "topics" }); render(); return; }
-    if (parts[0] === "topic") { setTopic(parts[1] === "none" ? "" : parts[1]); track("topic chosen", { course: courseLib(), topic: parts[1], world: parts[2] }); drawer = +parts[2] ? { kind: "el", n: +parts[2] } : null; render(); return; }
+    if (parts[0] === "topics") { drawer = { kind: "topics", n: +parts[1], back: backTo() }; sure = ""; track("drawer", { which: "topics" }); render(); return; }
+    if (parts[0] === "topic") { setTopic(parts[1] === "none" ? "" : parts[1]); track("topic chosen", { course: courseLib(), topic: parts[1], world: parts[2] }); var tb = backTo(); drawer = +parts[2] ? { kind: "el", n: +parts[2], back: tb } : tb ? { kind: tb } : null; render(); return; }
     if (k === "lvwhy") { toast(b.getAttribute("data-why") || ""); return; }   // a level that cannot be played says why (touch screens have no hover)
     if (parts[0] === "practise") {   // a practice run: the chosen topic in this world, at a level already open
       var pn = +parts[1], pL = +parts[2] || 1, ptc = practiceTopic(pn);
@@ -1172,7 +1177,7 @@
     var t = ev.target.closest("[data-wh], [data-sh]");
     showDet(t ? (t.getAttribute("data-wh") || t.getAttribute("data-sh")) : drawer.kind === "forge" ? wSel : sSel, false);
   });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && drawer && !started) { drawer = null; render(); } });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && drawer && !started) closeDrawer(); });
   document.addEventListener("input", function (ev) {   // the topic list's "Find a topic" box
     if (!ev.target || ev.target.id !== "topicFind") return;
     var q = ev.target.value.trim().toLowerCase();
