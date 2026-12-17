@@ -238,6 +238,13 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
    - Pearson Business 1BS0: catalogue still to be read in the browser (as for 9BS0); eco_edexcel.py is the closest parser.
 6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
 7. GCSE History (Edexcel, AQA), indexed by option. Entries 295,095. Many options per board, so more work.
+Added 17 Dec 2026 (Ofqual AQMR 2024-25 certificates, Table_8 GCSE / Table_10 A level; written papers only, NEA/coursework not indexed):
+8. GCSE Design and Technology: AQA 8552 (67.2% of 75,705). One written paper; check how many years AQA has public.
+9. GCSE Food Preparation and Nutrition: AQA 8585 (57.7% of 53,935); Eduqas C560P (WJEC 33.9%) if its papers are free.
+10. GCSE Psychology (AQA 8182) and GCSE Sociology (AQA 8192): "social science subjects" 48,610, AQA 66.7%. Copy psy_aqa.py / soc_aqa.py.
+11. A-level History: AQA 7042 (45.1%), OCR H505 (24.3%), Edexcel 9HI0 (30.6%) of 40,305; indexed by option, reusing item 7's layout.
+12. A-level Geography: AQA 7037 (41.4%), Edexcel 9GE0 (40.6%), OCR H481 (14.4%) of 30,745; copy geo_* parsers.
+After these: A-level English Literature (34,430; set-text layout from item 6), A-level Politics (Edexcel 9PL0 77.6% of 20,195), A-level Computer Science (OCR H446 68.4% of 17,995).
 Later: CCEA versions of the above. Leave out: GCSE English Language (same question types every year, a topic index adds little),
 AP (College Board refuses use with AI, so tagging would have to be by hand), IB (papers not free), Art, PE, languages (coursework/audio).
 Every new course: one Opus pass plus a low-confidence re-check (TAGGING POLICY above); pending_check stays true.
