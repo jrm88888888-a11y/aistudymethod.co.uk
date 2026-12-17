@@ -36,6 +36,8 @@ def build(path, root="."):
     slug = f'/past-papers/{slugify(d["level"])}/{slugify(d["subject"])}/{slugify(d["board"])}/'
     nunits = len(d["units"])
     U = d.get("unit_prefix", "4")
+    SETTEXT = d.get("index") == "set text"   # English Literature: cards per set text, one row per part, Focus column
+    has_focus = any(p.get("focus") for p in d["parts"])
 
     # ---- group parts into question rows per spec subsection -------------------------
     # consecutive parts of one question that share a subsection become one row
@@ -71,10 +73,10 @@ def build(path, root="."):
             if p.get("void"): continue
             for k in dict.fromkeys(canon(k) for k in p["spec"]):
                 r = last.get(k)
-                if r and r["q"] == p["id"][:2] and r["end_idx"] == plist.index(p) - 1:
+                if r and not SETTEXT and r["q"] == p["id"][:2] and r["end_idx"] == plist.index(p) - 1:
                     r["parts"].append(p["id"]); r["marks"] += p["marks"] or 0; r["end_idx"] = plist.index(p)
                 else:
-                    r = dict(paper=pid, q=p["id"][:2], parts=[p["id"]], marks=p["marks"] or 0,
+                    r = dict(paper=pid, q=p["id"][:2], parts=[p["id"]], marks=p["marks"] or 0, focus=p.get("focus", ""),
                              page=p["page"], ms_page=p["ms_page"], end_idx=plist.index(p))
                     rows.setdefault(k, []).append(r); last[k] = r
     for k in rows:
@@ -93,7 +95,7 @@ def build(path, root="."):
         murl = f'{pp["MS"]}#page={r["ms_page"]}' if pp.get("MS") else ""
         ms = (f'<a class="pp-btn pp-ms" href="{esc(murl)}" target="_blank" rel="noopener" data-ev="ms">Mark scheme</a>' if murl else "")
         return (f'<tr data-tier="{tier}" data-m="{r["marks"]}"><td>{esc(pp["series"])}</td><td>{esc(pp.get("label", pp["paper"] + tier))}</td>'
-                f'<td>Q{esc(part_label(r))}</td><td class="pp-mk">{r["marks"]} mark{"s" if r["marks"]!=1 else ""}</td>'
+                f'<td>Q{esc(part_label(r))}</td>' + (f'<td class="pp-focus">{esc(r["focus"])}</td>' if has_focus else "") + ('<td class="pp-mk" style="white-space:nowrap">' if has_focus else '<td class="pp-mk">') + f'{r["marks"]} mark{"s" if r["marks"]!=1 else ""}</td>'
                 f'<td class="pp-open"><a class="pp-btn pp-q" href="{esc(qurl)}" target="_blank" rel="noopener" data-ev="q">Question · p.{r["page"]}</a>{ms}</td></tr>')
 
     def card(k):
@@ -106,7 +108,7 @@ def build(path, root="."):
         return (f'<div class="pp-card" id="{anchor}"><div class="pp-card-h"><h3>{esc(key_name(k))}</h3>' +
                 (f'<a href="{esc(SUBLESSON[k])}" style="font-weight:700;font-size:14px;white-space:nowrap;margin-right:auto">Mini-lesson →</a>' if k in SUBLESSON else "") +
                 f'<span class="pp-meta" data-total="{len(rs)}">{len(rs)} question{"s" if len(rs)!=1 else ""} · {tm} mark{"s" if tm!=1 else ""}</span></div>'
-                f'<div class="pp-scroll"><table><thead><tr><th>Series</th><th>Paper</th><th>Question</th><th>Marks</th>'
+                f'<div class="pp-scroll"><table><thead><tr><th>Series</th><th>Paper</th><th>Question</th>' + ('<th>Focus</th>' if has_focus else '') + f'<th>Marks</th>'
                 f'<th class="pp-open">Open</th></tr></thead><tbody>{body}</tbody></table></div>{more}</div>')
 
     # ---- by topic ----------------------------------------------------------------------
@@ -121,7 +123,7 @@ def build(path, root="."):
         side.append(f'<a href="#u{ui}" data-u="u{ui}"><span>{"" if unum.isalpha() else unum + " "}{esc(u["n"])}</span><small>{n} Qs</small></a>')
         cards = "".join(card(k) for k in ukeys[1:]) + card(ukeys[0])
         main.append(f'<section class="pp-unit" id="u{ui}"><h2>{"" if unum.isalpha() else unum + " "}{esc(u["n"])}</h2>' +
-                    (f'<div class="pp-learn"><span>New to this topic? Learn it first, then prove it on real exam questions.</span>'
+                    (f'<div class="pp-learn"><span>New to this {"section" if SETTEXT else "topic"}? Learn it first, then prove it on real exam questions.</span>'
                     f'<a href="{esc(u["lesson"])}">{esc(re.sub(r" [(].*[)]$", "", u["n"]))} mini-lesson</a></div>' if u.get("lesson") else "") + f'{cards}</section>')
     if rows.get("key-ideas"):
         side.append(f'<a href="#u-key" data-u="u-key"><span>Key ideas</span><small>{len(rows["key-ideas"])} Qs</small></a>')
@@ -144,7 +146,7 @@ def build(path, root="."):
     has_tiers = any(p["tier"] for p in d["papers"])
 
     total_rows = sum(len(v) for v in rows.values())
-    desc = (f'Every {d["board"]} {d["level"]} {d["subject"]} ({d["spec"]}) past paper question sorted by specification topic, '
+    desc = (f'Every {d["board"]} {d["level"]} {d["subject"]} ({d["spec"]}) past paper question sorted by {"set text" if SETTEXT else "specification topic"}, '
             f'with links to the official question papers, mark schemes and examiner reports.')
     robots = '<meta name="robots" content="noindex">\n' if NOINDEX else ""
     page = TEMPLATE.format(title=esc(title), desc=esc(desc), canon=esc(SITE + slug), robots=robots,
@@ -152,9 +154,11 @@ def build(path, root="."):
         side="".join(side), main="".join(main), yhead=yhead, yrows=yrows, course=esc(d["course"]),
         source=esc(d["source"]), nseries=len([s for s in series if not s.startswith("Sample")]),
         total_rows=total_rows, built=esc(d["built"]), tierbar=TIERBAR if has_tiers else "",
-        tagnote=("Topics were assigned by Velvet Study from each question, using " + esc(d.get("tag_basis") or (d["board"] + "’s specification numbering")) + ", because " + esc(d["board"]) + "’s mark schemes for this course do not list them."
+        bynoun=("set text" if SETTEXT else "topic"), byname=("By set text" if SETTEXT else "By topic"), sidehead=("SET TEXTS" if SETTEXT else "SPECIFICATION ORDER"),
+        tagnote=esc(d["tag_note"]) if d.get("tag_note") else ("Topics were assigned by Velvet Study from each question, using " + esc(d.get("tag_basis") or (d["board"] + "’s specification numbering")) + ", because " + esc(d["board"]) + "’s mark schemes for this course do not list them."
                  + (" Every tag was then checked by a second, independent tagging, and disagreements were settled against the specification." if "checked" in d.get("tagging", "") else "")
                  if "Velvet Study" in d.get("tagging", "") else "Topics come from the specification references printed in " + esc(d["board"]) + "’s own mark schemes."))
+    if SETTEXT: page = page.replace(f'content="{esc(title)} by topic"', f'content="{esc(title)} by set text"')
     out = os.path.join(root, slug.strip("/"), "index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write(page)
@@ -182,7 +186,7 @@ TEMPLATE = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <script>/* aism-prefs: saved colour and text size, see /site-prefs.js */try{{(function(){{var L=localStorage,p=JSON.parse(L.getItem("aism-prefs")||"null");if(!p)return;var d=document.documentElement,a;if(p.s==="l"||p.s==="xl")d.setAttribute("data-vsize",p.s);if(p.sp)d.setAttribute("data-vspace","1");if(p.c)d.setAttribute("data-vcard","1");if(p.t&&/^[a-z]{{2,12}}$/.test(p.t)){{a=JSON.parse(L.getItem("aism-auth")||"null");if(a&&a.userId&&a.userId===p.u)d.setAttribute("data-vt",p.t)}}}})()}}catch(e){{}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-{robots}<title>{title} by topic | Velvet Study</title>
+{robots}<title>{title} by {bynoun} | Velvet Study</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{canon}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -282,13 +286,13 @@ tr.pp-hide,.pp-card.pp-empty,[data-view][hidden]{{display:none}}
  <div><h1>{title}</h1><p>Specification {spec} · Official question papers, mark schemes and examiner reports</p></div>
  <div class="pp-tabs" role="group" aria-label="View">
   <button type="button" data-show="year" aria-pressed="false">By year</button>
-  <button type="button" data-show="topic" aria-pressed="true">By topic</button>
+  <button type="button" data-show="topic" aria-pressed="true">{byname}</button>
  </div>
 </div>
 {tierbar}
 
 <div data-view="topic" class="pp-topic">
- <aside class="pp-side"><b>SPECIFICATION ORDER</b>{side}</aside>
+ <aside class="pp-side"><b>{sidehead}</b>{side}</aside>
  <div class="pp-main">{main}</div>
 </div>
 

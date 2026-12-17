@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 17 Dec 2026: GCSE Business AQA, Edexcel, OCR and GCSE Religious Studies AQA A added)
+# Past papers: handover for a new chat (updated 17 Dec 2026: GCSE Business AQA, Edexcel, OCR and GCSE Religious Studies AQA A added; GCSE English Literature AQA and Edexcel built by set text)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 60 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 62 courses built (GCSE English Literature AQA and Edexcel added 17 Dec, set-text layout; GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -49,6 +49,31 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   (git show HEAD:<file> > <file>) before giving the push command. ALSO restore past-papers/a-level/psychology/aqa/index.html from HEAD after
   every build until its units file carries the hand-edited Research Methods links (see the V18 note at the end): a rebuild puts all four back to Part 1.
 - md5 snapshots: the Mac's VM has no `md5`; use md5sum. Simplest baseline is HEAD itself: start from a clean `git status past-papers` and compare with git afterwards.
+
+## GCSE English Literature (built 17 Dec 2026 by SET TEXT; set text structural, focus labels single Opus pass, pending_check true)
+| course (data file) | page | spec | series | papers | rows |
+|---|---|---|---|---|---|
+| english-literature-gcse-aqa | /past-papers/gcse/english-literature/aqa/ | 8702 Version 1.3 (28 Sept 2022) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 | 18 of 18 | 288 |
+| english-literature-gcse-edexcel | /past-papers/gcse/english-literature/edexcel/ | 1ET0 Issue 2 | June 2017-2019, Nov 2020, Nov 2021, June 2022-2025 | 20 of 20 | 456 |
+- Entries (AQMR 2024-25, Table_8, GCSE English literature, 594,105): AQA 485,580 (81.7%), WJEC 57,660 (9.7%, Eduqas + WJEC, not separable), Pearson 45,075 (7.6%), OCR 5,790 (1.0%). OCR J352 and Eduqas not built (Billy told 17 Dec).
+- Indexed by SET TEXT: units = sections (Shakespeare, 19th-century novel, modern/post-1914, poetry anthology, unseen), subs = set texts with our lower-case keys (lit_texts.py). The set text comes from each QP's own contents table (structural, no model).
+  Every paper passes: same marks for every question in a section; one question per section (both unseen parts) = cover total. Nothing dropped.
+  AQA: Nov 2021 and June 2022 adapted papers 1M / 1N / 1P (30 each) + Paper 2 "Shakespeare and unseen poetry" (70; 07.1 = 24 + AO4 4, 07.2 = 8). AQA's "June 2024" Paper 2 is 8702/2R: footers print IB/G/Jun23/8702/2R, but the cover and AQA's June 2024 MS (8702/2R, same Q01) match; AQA's label kept. Nov 2020/2021 footers say Jun20/Jun21 (moved sittings).
+  Pearson: one PDF = answer booklet + Questions and Extracts Booklet; PDF page = printed page + offset (offset read from the number beside the paper reference "P48674A" on each page; every Total line checked within 0-2 pages of its contents page). Section A (a)/(b) parts each 20 marks (checked against the question total). Nov 2021 and June 2022 adapted 2N / 2P (40 each).
+  Pearson's first listed Nov 2021 copies (1ET0_*) return an HTML page: the second copies (1et0-*) are linked. June 2026 (QP/MS/ER) is under /content/dam/secure/ (teacher sign-in): not linked. No 2020 summer or 2021 summer papers (no exams).
+  MS hand fix: Nov 2020 Paper 2 4(a) MS page 20 (the "4" is not in Pearson's text layer; HANDFIX in lit_edexcel.py).
+- Focus labels (our own words, 3-8 words, e.g. "Lady Macbeth as a strong woman", "‘Ozymandias’: ideas about power", "Unseen comparison: fireworks"): one Opus pass, 12 agents, 744/744 rows, 0 low confidence, so no re-check was needed; 12 random rows hand-checked against the question. pending_check true.
+  About 75 labels share a 5-word phrase with the question (a character name + "as a ... character"); short descriptive phrases, no sentences copied.
+- Builder change (opt-in, APPLIED 17 Dec with Billy's OK; the patch script refuses to run twice): tools/past-papers/english-literature/patch_builder_settext.py. A data file with "index": "set text" gets set-text wording (title, og:title, tab, side heading "SET TEXTS", description), its own "tag_note", one row per part (no merging), and a Focus column. Tested on a scratch copy (~/sim in the Mac VM): rebuilding all 60 courses with the patched builder changes no existing page except the known ones (AQA Psychology hand edits, tied series CCEA Maths / CCEA Combined Science / AQA Computer Science) and the hub (two new courses; lesson links 750 -> 787).
+- Pre-existing bug spotted (not fixed): the hub page past-papers/index.html has a literal og:title "{title} by topic".
+- Built 17 Dec: data files classcraft/_data/past-papers/english-literature-gcse-{aqa,edexcel}.json (made by lit_finalize.py _tmp/lit-final). After the build, AQA Psychology, CCEA Combined Science and CCEA Maths were restored from HEAD; hub, menu.json and lesson-links.json changes checked as additions only (two courses; 37 lesson links added). 62 courses now.
+- Tools: english-literature/{lit_texts.py, lit_aqa.py, lit_edexcel.py, lit_pack.py, lit_finalize.py, patch_builder_settext.py}; template kit/template-litfocus.txt. Work: _tmp/lit-aqa, _tmp/lit-ed (pdf, txt, out.json, fails.txt), _tmp/lit-pack (packets, focus-all.json), _tmp/lit-final (data files), _tmp/lit-preview (rendered pages).
+- Mini-lessons linked per set text (31 cards) + unseen (both boards) and Pearson poetry collection; paper-level lessons not used as section banners (they would be labelled "Shakespeare mini-lesson").
+
+## GCSE History (item 7): checks only, 17 Dec 2026
+- Entries (AQMR 2024-25, Table_8, 278,390): Pearson 159,420 (57.3%), AQA 90,690 (32.6%), OCR 19,320 (6.9%, J410 + J411), WJEC 8,965 (3.2%). OCR not worth building.
+- AQA 8145 (_tmp/hist-aqa/resources.html, items.json): 17 option papers 1AA-1AD, 1BA-1BE, 2AA-2AC, 2BA-2BD; QP+MS+insert Nov 2020, Nov 2021, June 2022-2025, plus Sample sets (SQP and SQP-ADD). Odd files to check on the covers: "1B QP-JUN25" and "2A QP-JUN25" (1BB and 2BA have no JUN25 QP otherwise); 1BE has no Nov 2021; 2BD has no June 2025 insert.
+- Pearson 1HI0 (_tmp/hist-ed/raw.txt, read in the built-in browser): QPs June 2018 (Paper 2 then coded 20-29), June 2019, Nov 2020, June 2023-2025 (options 10-13, P1-P5, B1-B4, 30-33); Nov 2021 and June 2022 are under code 1HIA (88 files). June 2026 needs a teacher sign-in.
 
 ## A-level Further Maths (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
@@ -236,8 +261,8 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
      WATCH the component numbering: AQA's 2026 sample titles give 12 = Catholic Christianity and 13 = Christianity; check every cover rather than trusting the number. Spec version not yet checked.
    - AQA Business 8132: QP+MS for Nov 2020, Nov 2021, June 2022-2025 (Papers 1 and 2), plus Sample set 1; no examiners' reports for June 2024 or Nov 2021. Spec version not yet checked. bus_aqa.py (A-level) is the closest parser.
    - Pearson Business 1BS0: catalogue still to be read in the browser (as for 9BS0); eco_edexcel.py is the closest parser.
-6. GCSE English Literature (AQA, Edexcel), indexed by SET TEXT, not spec topic (needs a different page layout). Entries 620,420.
-7. GCSE History (Edexcel, AQA), indexed by option. Entries 295,095. Many options per board, so more work.
+6. DONE 17 Dec: GCSE English Literature AQA (8702) and Edexcel (1ET0), indexed by SET TEXT (see its section). The set-text layout ("index": "set text") is reusable for A-level English Literature.
+7. GCSE History (Edexcel 1HI0, AQA 8145), indexed by option. Entries 295,095. Checks done 17 Dec (see its section); nothing parsed yet.
 Added 17 Dec 2026 (Ofqual AQMR 2024-25 certificates, Table_8 GCSE / Table_10 A level; written papers only, NEA/coursework not indexed):
 8. GCSE Design and Technology: AQA 8552 (67.2% of 75,705). One written paper; check how many years AQA has public.
 9. GCSE Food Preparation and Nutrition: AQA 8585 (57.7% of 53,935); Eduqas C560P (WJEC 33.9%) if its papers are free.
