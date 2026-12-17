@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 17 Dec 2026: GCSE Business AQA, Edexcel and OCR added)
+# Past papers: handover for a new chat (updated 17 Dec 2026: GCSE Business AQA, Edexcel, OCR and GCSE Religious Studies AQA A added)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 59 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 60 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -108,6 +108,20 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
 - Tools: bus_aqa.py (geo_aqa copy: two-digit option numbers, MCQ key rows "   2      D" without the leading zero, MS rows "1   6"), eco_edexcel.py reused for 9BS0 (from June 2022 Pearson's layout text loses Q2's part labels: a paper whose split has a part > 25 marks is retried on pdftotext -raw text, txt/<id>_QPR.txt; "2 4 15 Year 3 0.751" table rows are not question headers; Economics re-parse unchanged), bus_spec.py (speclists + units), economics/eco_finalize.py with business/meta-*.json.
   Templates kit/template-bus{A,E}.txt. Work folders _tmp/bus-aqa, _tmp/bus-ed, packets _tmp/bus-pack, agent outputs _tmp/_pack/bus-opus-out.tgz (also _tmp/bus-tag/out).
 - Unit-level mini-lessons linked: AQA 10, Pearson 20.
+
+## GCSE Religious Studies A (built 17 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| religious-studies-gcse-aqa | /past-papers/gcse/religious-studies/aqa/ | 8062 Version 1.3 (1 Sept 2025) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 (from 2026) | 62 of 62 | 970 | 19 (14 / 5 / 0) |
+- Entries (AQMR 2024-25, Table_8): AQA 137,225 (59.0%), WJEC 50,840 (21.9%, Eduqas + WJEC), Pearson 39,555 (17.0%), OCR 5,035. Only AQA A built (Eduqas B and Pearson B later if wanted).
+- Papers: components 11 Buddhism, 12 Catholic Christianity, 13 Christianity, 14 Hinduism, 15 Islam, 16 Judaism, 17 Sikhism (one booklet per religion: Q01 Beliefs, Q02 Practices; cover 51 = 24 + 24 + SPaG 3), 2A Themes A-F (four answered), 2B Themes A-F (two) + G, H St Mark's Gospel (cover 96 + 3 SPaG).
+  AQA's titles confirm 12 = Catholic Christianity, 13 = Christianity in every series (spec order is the reverse: 3.1.2 Christianity, 3.1.3 Catholic Christianity); every cover's 8062/NN checked. Nov 2021 has no component 12 paper. The June series are sat in May; the Nov 2020 papers are the cancelled May 2020 papers (dated May 2020).
+  2026 sample set uses the new format (1, 1, 4, 6, 12 per question; AQA "Summary of changes June 2026"); older papers 1, 2, 4, 5, 12. rs_aqa.py requires every question = 24 either way, plus the cover totals; all 62 papers pass, nothing dropped.
+  2A and 2B print the same Theme A-F questions in a series, so those questions appear twice on the topic cards (once per paper), as on AQA's own papers.
+- Codes: AQA numbers to section level only (3.1.1.1 … 3.2.2.2); our codes add a letter per top-level bullet (231 tags). The section is fixed by paper and question (finalize check rs_unitcheck.py: 0 outside). Bullet parsing note: sub-bullets are recognised by "parent ends with ':' or sub-bullet starts lower case", not by indent (indents change across page breaks; Hinduism uses 2/4). A first parse split sub-bullets wrongly in Hinduism and Themes C, D, F: those 280 parts were re-tagged with the corrected speclist before the re-check (first-pass outputs kept in _tmp/rs-tag/out rsA_*, re-tags rsB_*, rsD_*; merged rsfinal/rsC_1.json).
+  June 2023 Paper 2 prints theme headings without question numbers ("Theme A: …"): rs_aqa.py assigns a bare heading to the next question.
+- Unit-level mini-lessons linked: 22 (religion beliefs/practices and Themes A-H).
+- Tools: rs_aqa_cat.py, rs_aqa.py, rs_spec.py, religious-studies/{meta-aqa.json, rs_unitcheck.py}; template kit/template-rsA.txt; work _tmp/rs-aqa, _tmp/rs-specs, packets _tmp/rs-pack(2,3), outputs _tmp/_pack/rs-opus-out.tgz (also _tmp/rs-tag).
 
 ## GCSE Business (built 17 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
@@ -213,7 +227,7 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
 2. DONE 16 Dec: A-level Further Maths AQA (7367), Edexcel (9FM0), OCR A (H245). See the Further Maths section.
 3. DONE 16 Dec: A-level Economics AQA (7136), Edexcel A (9EC0), OCR (H460). DONE 16 Dec: A-level Business AQA (7132), Edexcel (9BS0). Entries 46,365 and 43,395.
 4. DONE 16 Dec: A-level Sociology AQA (7192) and OCR (H580). Entries 41,840.
-5. GCSE Religious Studies (AQA A) and GCSE Business (AQA, Edexcel). Entries 240,945 and 141,135.
+5. DONE 17 Dec: GCSE Religious Studies (AQA A 8062) and GCSE Business (AQA 8132, Edexcel 1BS0, OCR J204). Entries 240,945 and 141,135.
    Checks done 16 Dec (late night), nothing built yet; AQA resource pages saved in _tmp/rs-aqa and _tmp/busg-aqa:
    - Entries (Ofqual AQMR 2024-25, Table_8, GCSE certificates): Religious studies AQA 137,225 (59.0%), WJEC 50,840 (21.9%, Eduqas + WJEC Wales), Pearson 39,555 (17.0%), OCR 5,035 (2.2%); total 232,660.
      Business studies Pearson 71,900 (56.5%), AQA 28,220 (22.2%), OCR 22,785 (17.9%), WJEC 4,325 (3.4%); total 127,225. OCR J204 is nearly AQA's size: decide whether to add it.
