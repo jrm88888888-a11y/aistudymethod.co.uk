@@ -33,6 +33,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--work", required=True); ap.add_argument("--out", required=True)
 ap.add_argument("--full-ms", action="store_true", help="mark-scheme rows carry the full question number (sciences)")
 ap.add_argument("--maths-al", action="store_true", help="A level maths mark schemes: \"Question  Scheme\" or \"Qu 3  Scheme\" tables, rows indented")
+ap.add_argument("--ms-labels", action="store_true", help="check part labels against the MS (GCSE Business 1BS0); retry -raw text on a mismatch")
+ap.add_argument("--max-part", type=int, default=25, help="a part above this many marks means part labels were lost (GCSE Business 1BS0: 12)")
 ap.add_argument("--catalogue", default="catalogue.json"); ap.add_argument("--prefix", default="")   # txt/<prefix><id>_QP.txt
 A = ap.parse_args()
 
@@ -214,13 +216,27 @@ for p in cat:
     if "MS" not in p: continue
     qpl = f"{A.work}/txt/{p['id']}_QPL.txt"
     parts, totals, ptotal = split_qp(qpl)
-    if any((x["marks"] or 0) > 25 for x in parts):   # labels lost in the layout text (9BS0 2022+ Q2): use the pdftotext -raw text (txt/<id>_QPR.txt)
+    if any((x["marks"] or 0) > A.max_part for x in parts):   # labels lost in the layout text (9BS0 2022+ Q2): use the pdftotext -raw text (txt/<id>_QPR.txt)
         parts2, totals2, ptotal2 = split_qp(f"{A.work}/txt/{p['id']}_QPR.txt")   # pdftotext -raw
-        if not any((x["marks"] or 0) > 25 for x in parts2) and totals2 == totals:
+        if not any((x["marks"] or 0) > A.max_part for x in parts2) and totals2 == totals:
             parts, totals, ptotal = parts2, totals2, ptotal2 or ptotal; p["qp_text"] = "raw"
+    if A.ms_labels:   # GCSE Business: Pearson's MS prints every part label "6(a)"; a question split as one part while the MS has parts means lost labels
+        def lab_diff(ps):
+            ms = open(f"{A.work}/txt/{p['id']}_MS.txt").read(); msq = collections.defaultdict(set)
+            for q_, s_ in re.findall(r"(?m)^\s{0,3}(\d{1,2})\s?\(([a-z]{1,2})\)", ms): msq[int(q_)].add(s_)
+            sp = collections.defaultdict(set)
+            for x in ps:
+                m_ = re.match(r"0?(\d+)(?:\(([a-z]+)\))?", x["id"]); sp[int(m_.group(1))].add(m_.group(2) or "")
+            return [q_ for q_ in sorted(sp) if sp[q_] != (msq.get(q_) or {""})]
+        if lab_diff(parts):
+            parts2, totals2, ptotal2 = split_qp(f"{A.work}/txt/{p['id']}_QPR.txt")
+            if not lab_diff(parts2) and totals2 == totals: parts, totals, ptotal = parts2, totals2, ptotal2 or ptotal; p["qp_text"] = "raw"
+        p["_labdiff"] = lab_diff(parts)
     spag, groups = spag_and_options(qpl)
     probs = []
     nq = max(totals) if totals else 0
+    if p.get("_labdiff"): probs.append(f"part labels differ from the mark scheme for Q{p['_labdiff']}")
+    p.pop("_labdiff", None)
     if sorted(totals) != list(range(1, nq + 1)): probs.append(f"question totals not 1..{nq}: {sorted(totals)}")
     if sorted({x['q'] for x in parts}) != list(range(1, nq + 1)): probs.append("questions in split not 1..N")
     if any(g[0] == "bad" for g in groups): probs.append(f"section options not one question each: {groups}")
@@ -243,7 +259,7 @@ for p in cat:
         if s != tot - spag.get(qq, 0) or any(x["marks"] is None for x in parts if x["q"] == qq):
             probs.append(f"Q{qq} parts add to {s}, printed total {tot} (SPaG {spag.get(qq, 0)})")
     for x in parts:     # 9EC0 prints no single part worth more than 25: a bigger one means the part labels were missed
-        if (x["marks"] or 0) > 25: probs.append(f"Q{x['q']} single part of {x['marks']} marks: part labels missed")
+        if (x["marks"] or 0) > A.max_part: probs.append(f"Q{x['q']} single part of {x['marks']} marks: part labels missed")
     fatal = [m for m in probs if not m.startswith("Q")]
     if fatal: failed.append((p["id"], probs[:5])); continue
     badq = {int(m[1:].split()[0]) for m in probs}

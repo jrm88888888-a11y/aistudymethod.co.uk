@@ -44,7 +44,7 @@ for p in papers:   # labels the split invented that are not parts of the paper (
     if p.get("partial"):
         p["partial"] = [i for i in p["partial"] if f"{p['id']}|{i}" not in meta.get("not_parts", [])]
         if not p["partial"]: del p["partial"]
-course = dict(course=meta["course"], level="A-level", subject=meta.get("subject", "Economics"), board=meta["board"], spec=meta["spec"], unit_prefix="",
+course = dict(course=meta["course"], level=meta.get("level", "A-level"), subject=meta.get("subject", "Economics"), board=meta["board"], spec=meta["spec"], unit_prefix="",
               source=meta["source"], tag_basis=meta["tag_basis"], tagging=meta["tagging"], pending_check=True, built=meta["built"],
               units=units, papers=papers, parts=parts)
 json.dump(course, open(out, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)

@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 16 Dec 2026, late night: A-level Sociology AQA and OCR added)
+# Past papers: handover for a new chat (updated 17 Dec 2026: GCSE Business AQA, Edexcel and OCR added)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 56 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 59 courses built (GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -108,6 +108,26 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
 - Tools: bus_aqa.py (geo_aqa copy: two-digit option numbers, MCQ key rows "   2      D" without the leading zero, MS rows "1   6"), eco_edexcel.py reused for 9BS0 (from June 2022 Pearson's layout text loses Q2's part labels: a paper whose split has a part > 25 marks is retried on pdftotext -raw text, txt/<id>_QPR.txt; "2 4 15 Year 3 0.751" table rows are not question headers; Economics re-parse unchanged), bus_spec.py (speclists + units), economics/eco_finalize.py with business/meta-*.json.
   Templates kit/template-bus{A,E}.txt. Work folders _tmp/bus-aqa, _tmp/bus-ed, packets _tmp/bus-pack, agent outputs _tmp/_pack/bus-opus-out.tgz (also _tmp/bus-tag/out).
 - Unit-level mini-lessons linked: AQA 10, Pearson 20.
+
+## GCSE Business (built 17 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
+|---|---|---|---|---|---|---|
+| business-studies-gcse-aqa | /past-papers/gcse/business/aqa/ | 8132 Version 1.0 (19 Aug 2016; 3.1.1 ... 3.6.4) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 | 14 of 14 | 360 | 17 (12 / 5 / 0) |
+| business-studies-gcse-edexcel | /past-papers/gcse/business/edexcel/ | 1BS0 Issue 2 (July 2022; 1.1.1 ... 2.5.4) | June 2019, Nov 2020, Nov 2021, June 2022-2025 | 14 of 14 | 378 | 15 (12 / 3 / 0) |
+| business-studies-gcse-ocr | /past-papers/gcse/business/ocr/ | J204 Version 2.0 (Jan 2026; 1.1 ... 6.3) | Nov 2021, June 2022-2025, Sample set 1 | 12 of 12 | 409 | 8 (6 / 2 / 0) |
+- Entries (Ofqual AQMR 2024-25, Table_8, GCSE Business studies): Pearson 71,900 (56.5%), AQA 28,220 (22.2%), OCR 22,785 (17.9%), WJEC 4,325 (3.4%). OCR J204 built.
+- Public papers: AQA keeps Nov 2020 onwards (the Nov 2020 papers print "June 2020"; AQA's own label kept), no June 2026 yet; no examiners' reports for June 2024 or Nov 2021. Pearson: June 2019 onwards (first exams 2019; no June 2020 papers, only grade characteristics);
+  June 2026 QP/MS/ER sit under /content/dam/secure/ (teacher sign-in), not linked; Nov 2021 Paper 2 examiners' report is listed twice (first copy linked).
+- Checks: every paper's parts add to the cover's 90. AQA MS rows "1.7 <wording>" + "[n marks]" (2015 sample "01.7"); MCQ = answer-key rows ("1.1  B"), 1 mark. Pearson: eco_edexcel.py with new flags --max-part 12 (a part over 12 marks means lost labels) and --ms-labels (each question's part labels must match the MS rows "6(a)"; on a mismatch the -raw text is tried). Without them June 2024 Papers 1-2 and June 2025 Papers 1-2 had silently merged parts (e.g. Q6(a)-(c) as one 12-mark part); with them all 14 papers have 27 parts and match the MS (June 2024 P1/P2, June 2025 P1/P2 use the -raw text). A-level Economics/Business behaviour unchanged (flags default off, max-part 25).
+- Codes: the boards' own subsection numbers; titles AQA headings / Pearson left-column titles. Unit-level mini-lessons: AQA 6 (one per section), Pearson 10 (two theme lessons: Theme 1 on Topics 1.1-1.5, Theme 2 on 2.1-2.5).
+- Tools: busg_aqa_cat.py, busg_aqa.py, busg_spec.py (AQA + Pearson; OCR to add), business-gcse/meta-*.json; economics/eco_finalize.py now takes "level" from the meta file (default A-level). Pearson catalogue: read in the built-in browser from the course-materials page (Exam materials, EXPAND ALL), saved as _tmp/busg-ed/raw.txt; MS/ER = first file dated after the QP in the same component.
+  Templates kit/template-busg{A,E}.txt. Work folders _tmp/busg-aqa, _tmp/busg-ed, _tmp/busg-specs, packets _tmp/busg-pack, outputs _tmp/_pack/busg-opus-out.tgz (also _tmp/busg-tag/out).
+- OCR J204: Billy ticked Cloudflare; Claude in Chrome saved busocr-manifest-all.txt and 22 PDFs (busocr-NN-<file>.pdf) + spec into ~/Downloads; no duplicates; series and component checked on every cover (Nov 2021 MSs say "Autumn 2021"). No 2020 series, no Nov 2021 examiners' reports, June 2026 not posted.
+  Parser busg_ocr.py (eco_ocr copy; text fixes listed in its header). Every paper = cover 80 (Section A 15 MCQ + Section B three case studies).
+  June 2022 Paper 2: two pages of OCR's PDF are images with no text layer (the cover and page 4, Questions 7-9). Both were read with tesseract (_tmp/busg-ocr/ocrimg): the cover total (80) from ocrimg/cover_June2022_2.txt;
+  page 4's text was put into txt/June2022_2_QP.txt with the numbers 7, 8, 9 written in (OCR missed the margin numbers; order fixed by Q6 and Q10 either side and the three answer boxes). Q18's case text was removed from that PDF for copyright; tagged from the questions.
+  Topic 7 (interdependent nature of business, synoptic, no subtopics) is not a tag: such parts filed under the subtopic they centre on. Lessons: 2 component-level OCR lessons linked across Topics 1-3 and 4-6.
+- Gaps: none dropped. Case material is on the QP pages (AQA, Pearson) and was read with the question; Pearson June 2023-2024 QPs include a source booklet in the same PDF.
 
 ## A-level Sociology (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
