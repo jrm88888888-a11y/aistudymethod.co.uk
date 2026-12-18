@@ -263,7 +263,8 @@
     var d = document.createElement("div");
     d.className = "lp-strip";
     d.innerHTML = html;
-    var hero = document.querySelector(".page-hero");
+    // Mini-lessons hub uses .hub-hero and course pages .cp-hero; without a match the strip landed under the fixed header
+    var hero = document.querySelector(".page-hero, .hub-hero, .cp-hero") || document.querySelector("body > section, main > section");
     if (hero && hero.parentNode) hero.parentNode.insertBefore(d, hero.nextSibling);
     else document.body.insertBefore(d, document.body.firstChild);
   }
@@ -335,9 +336,9 @@
       c.removeAttribute("aria-haspopup");
       if (pend > 0) {
         c.className = "unsaved";
-        c.innerHTML = '<span class="lp-coin" aria-hidden="true"></span>' + pend + ' <span class="lp-u">unsaved</span>';
-        c.title = "Velvet Coins earned on this device, not saved yet. Tap to save them with a free account.";
-        c.setAttribute("aria-label", pend + " unsaved coins. Save them with a free account");
+        c.innerHTML = '<span class="lp-coin" aria-hidden="true"></span>' + pend + ' <span class="lp-u">to save</span>';
+        c.title = "Velvet Coins earned on this device. Tap to save them with a free account. Your place in the lesson is kept on this device either way.";
+        c.setAttribute("aria-label", pend + " coins to save. Save them with a free account");
       } else {
         c.className = "out";
         c.innerHTML = '<span class="lp-coin" aria-hidden="true"></span>Log in';
@@ -477,7 +478,7 @@
     d.setAttribute("role", "status"); d.setAttribute("aria-live", "polite");
     var big, sub;
     if (r.state === "banked") { big = "+" + r.coins; sub = r.rem != null && r.rem <= 12 ? r.rem + " coins left today" : "Saved to your account"; }
-    else if (r.state === "unsaved") { big = "+" + r.coins; sub = "Not saved yet. Tap “" + pendingTotal() + " unsaved” to keep them"; }
+    else if (r.state === "unsaved") { big = "+" + r.coins; sub = "Coins not saved yet. Tap “" + pendingTotal() + " to save” to keep them"; }
     else if (r.state === "held") { big = "+" + r.coins; sub = "Kept on this device, saved next time"; }
     else if (r.state === "cap") { big = "✓"; sub = "Daily coin limit reached (150). Keep learning!"; }
     else if (r.state === "saved") { big = "+" + r.coins; sub = "Saved to your account"; }
@@ -934,7 +935,7 @@
     for (k = 0; k < MS.list.length; k++) if (MS.list[k].n > m.n && (!nextM || MS.list[k].n < nextM.n)) nextM = MS.list[k];
     var coins;
     if (r.state === "banked" || r.state === "saved") coins = "+" + r.coins + " coins saved";
-    else if (r.state === "unsaved") coins = "+" + r.coins + " coins (unsaved)";
+    else if (r.state === "unsaved") coins = "+" + r.coins + " coins to save";
     else if (r.state === "held") coins = "+" + r.coins + " coins kept on this device";
     else if (r.state === "cap") coins = "daily coin limit reached";
     else coins = "coins already won today";
@@ -951,7 +952,8 @@
           : '<button type="button" data-ms="continue"><small>Last mission done</small>Finish the lesson ➡</button>') +
         (canSave ? '<button type="button" class="ghost" data-ms="save"><span class="lp-coin" aria-hidden="true"></span>Save coins</button>' : "") +
         '<button type="button" class="ghost" data-ms="leave">Done for now</button>' +
-      "</div>";
+      "</div>" +
+      (canSave ? '<small style="display:block;margin-top:8px;opacity:.8">Your place is saved on this device. Coins need a free account.</small>' : "");
     // under the explanation that follows the check (#rv-<key> in the newest engine), else under the feedback line
     var rv = seg.key ? document.getElementById("rv-" + seg.key) : null;
     var after = (rv && rv.parentNode) ? rv : fb;

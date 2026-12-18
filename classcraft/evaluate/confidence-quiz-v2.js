@@ -80,7 +80,7 @@
       +'</div>'
       +'<div class="card">'
         +'<h2>How it works</h2>'
-        +'<p class="sub" style="font-size:15px;margin-top:6px">Your <b>confidence</b> matters as much as your answer. Being sure and wrong is the most important thing to catch — so be honest with the sliders. Nothing is revealed until the end, so your confidence stays genuine.</p>'
+        +'<p class="sub" style="font-size:15px;margin-top:6px">Your <b>confidence</b> matters as much as your answer. Being sure and wrong is the most important thing to catch — so be honest when you choose how sure you are. Nothing is revealed until the end, so your confidence stays genuine.</p>'
         +'<div class="actions"><button class="btn" id="start">Start the quiz →</button></div>'
       +'</div>';
     document.getElementById('start').onclick=function(){ state.i=0; renderQ(); window.scrollTo(0,0); };
@@ -117,7 +117,7 @@
       +'<div class="pbar"><span style="width:'+Math.round((i)/n*100)+'%"></span></div>'
       +'</div>'
       +'<div class="card">'
-        +'<div class="qmeta"><span class="qtype">'+(isNum?'Calculation':'Multiple choice')+'</span><span>'+esc(q.lo||'')+'</span>'+(q.hl?'<span class="qhl">HL</span>':'')+'</div>'
+        +'<div class="qmeta"><span class="qtype">'+(isNum?'Calculation':'Multiple choice')+'</span><span>'+esc(q.lo?loDisplay(q.lo):'')+'</span>'+(q.hl?'<span class="qhl">HL</span>':'')+'</div>'
         +'<div class="qtext">'+fmt(q.q)+'</div>'
         +figHtml(q)
         +optsHtml

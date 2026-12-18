@@ -1450,6 +1450,9 @@ const QUICK_PLAY_CABS = ['higher-lower', 'word-web', 'claw', 'coin-pusher', 'gho
 (function quickPlay() {
   const btn = $('quick-play');
   if (!btn) return;
+  /* Class work (Dec 2026): Quick Play follows the last subject played on this device,
+     which may be nothing to do with the set task, so it is not offered. */
+  if (ASSIGNED) { const row = btn.closest('.quickplay-row'); if (row) row.style.display = 'none'; return; }
   /* PRE-PICK (Oct 2026): the pick used to start on click — flat.json, then
      the subject + legacy JSON, then the vocab pack, then a 350 ms delay, then
      the game page and its data: ~7 sequential requests between the tap and a
@@ -1674,7 +1677,10 @@ const _restored = (function restore() {
       const raw = localStorage.getItem('aism-last-mission');
       if (raw) {
         const m = JSON.parse(raw);
-        if (m && typeof m.href === 'string' && m.href) {
+        /* Class work (Dec 2026): only offer CONTINUE for the subject that was set,
+           not for whatever was last played on this device. */
+        const setSubject = ASSIGNED ? new URLSearchParams(location.search).get('subject') : null;
+        if (m && typeof m.href === 'string' && m.href && !(setSubject && m.subject !== setSubject)) {
           const label = [m.topicLabel, m.game].filter(Boolean).map(x => E(String(x))).join(' — ');
           if (label) chips.push('<a class="mission-chip resume" href="' + E(m.href) + '">▶ CONTINUE: ' + label + '</a>');
         }
