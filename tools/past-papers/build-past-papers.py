@@ -37,6 +37,7 @@ def build(path, root="."):
     nunits = len(d["units"])
     U = d.get("unit_prefix", "4")
     SETTEXT = d.get("index") == "set text"   # English Literature: cards per set text, one row per part, Focus column
+    OPTIONIDX = d.get("index") == "option"   # History: cards per option and key topic, one row per part (EITHER/OR parts never added together)
     has_focus = any(p.get("focus") for p in d["parts"])
 
     # ---- group parts into question rows per spec subsection -------------------------
@@ -61,7 +62,7 @@ def build(path, root="."):
         if k == "key-ideas": return "Key ideas (models, theories and working scientifically)"
         if any(x[1] == k for x in UNITS):
             has_subs = next(x for x in UNITS if x[1] == k)[3]
-            return (f"{k} " if not re.match(r"[a-z]", k) else "") + NAMES[k] + (" (whole topic)" if has_subs else "")
+            return (f"{k} " if not re.match(r"[a-z]", k) else "") + NAMES[k] + ((" (across the option)" if OPTIONIDX else " (whole topic)") if has_subs else "")
         return (f"{k} " if not re.match(r"[a-z]", k) else "") + NAMES[k]   # our own lowercase keys (not the board's codes) show as names only
     rows = {}
     byp = OrderedDict()
@@ -73,7 +74,7 @@ def build(path, root="."):
             if p.get("void"): continue
             for k in dict.fromkeys(canon(k) for k in p["spec"]):
                 r = last.get(k)
-                if r and not SETTEXT and r["q"] == p["id"][:2] and r["end_idx"] == plist.index(p) - 1:
+                if r and not SETTEXT and not OPTIONIDX and r["q"] == p["id"][:2] and r["end_idx"] == plist.index(p) - 1:
                     r["parts"].append(p["id"]); r["marks"] += p["marks"] or 0; r["end_idx"] = plist.index(p)
                 else:
                     r = dict(paper=pid, q=p["id"][:2], parts=[p["id"]], marks=p["marks"] or 0, focus=p.get("focus", ""),
@@ -123,7 +124,7 @@ def build(path, root="."):
         side.append(f'<a href="#u{ui}" data-u="u{ui}"><span>{"" if unum.isalpha() else unum + " "}{esc(u["n"])}</span><small>{n} Qs</small></a>')
         cards = "".join(card(k) for k in ukeys[1:]) + card(ukeys[0])
         main.append(f'<section class="pp-unit" id="u{ui}"><h2>{"" if unum.isalpha() else unum + " "}{esc(u["n"])}</h2>' +
-                    (f'<div class="pp-learn"><span>New to this {"section" if SETTEXT else "topic"}? Learn it first, then prove it on real exam questions.</span>'
+                    (f'<div class="pp-learn"><span>New to this {"section" if SETTEXT else "option" if OPTIONIDX else "topic"}? Learn it first, then prove it on real exam questions.</span>'
                     f'<a href="{esc(u["lesson"])}">{esc(re.sub(r" [(].*[)]$", "", u["n"]))} mini-lesson</a></div>' if u.get("lesson") else "") + f'{cards}</section>')
     if rows.get("key-ideas"):
         side.append(f'<a href="#u-key" data-u="u-key"><span>Key ideas</span><small>{len(rows["key-ideas"])} Qs</small></a>')
@@ -146,7 +147,7 @@ def build(path, root="."):
     has_tiers = any(p["tier"] for p in d["papers"])
 
     total_rows = sum(len(v) for v in rows.values())
-    desc = (f'Every {d["board"]} {d["level"]} {d["subject"]} ({d["spec"]}) past paper question sorted by {"set text" if SETTEXT else "specification topic"}, '
+    desc = (f'Every {d["board"]} {d["level"]} {d["subject"]} ({d["spec"]}) past paper question sorted by {"set text" if SETTEXT else "option and key topic" if OPTIONIDX else "specification topic"}, '
             f'with links to the official question papers, mark schemes and examiner reports.')
     robots = '<meta name="robots" content="noindex">\n' if NOINDEX else ""
     page = TEMPLATE.format(title=esc(title), desc=esc(desc), canon=esc(SITE + slug), robots=robots,
@@ -154,11 +155,13 @@ def build(path, root="."):
         side="".join(side), main="".join(main), yhead=yhead, yrows=yrows, course=esc(d["course"]),
         source=esc(d["source"]), nseries=len([s for s in series if not s.startswith("Sample")]),
         total_rows=total_rows, built=esc(d["built"]), tierbar=TIERBAR if has_tiers else "",
-        bynoun=("set text" if SETTEXT else "topic"), byname=("By set text" if SETTEXT else "By topic"), sidehead=("SET TEXTS" if SETTEXT else "SPECIFICATION ORDER"),
+        bynoun=("set text" if SETTEXT else "option" if OPTIONIDX else "topic"), byname=("By set text" if SETTEXT else "By option" if OPTIONIDX else "By topic"),
+        sidehead=("SET TEXTS" if SETTEXT else "OPTIONS" if OPTIONIDX else "SPECIFICATION ORDER"),
         tagnote=esc(d["tag_note"]) if d.get("tag_note") else ("Topics were assigned by Velvet Study from each question, using " + esc(d.get("tag_basis") or (d["board"] + "’s specification numbering")) + ", because " + esc(d["board"]) + "’s mark schemes for this course do not list them."
                  + (" Every tag was then checked by a second, independent tagging, and disagreements were settled against the specification." if "checked" in d.get("tagging", "") else "")
                  if "Velvet Study" in d.get("tagging", "") else "Topics come from the specification references printed in " + esc(d["board"]) + "’s own mark schemes."))
     if SETTEXT: page = page.replace(f'content="{esc(title)} by topic"', f'content="{esc(title)} by set text"')
+    if OPTIONIDX: page = page.replace(f'content="{esc(title)} by topic"', f'content="{esc(title)} by option"')
     out = os.path.join(root, slug.strip("/"), "index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w").write(page)
