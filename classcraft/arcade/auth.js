@@ -1041,6 +1041,9 @@
    *   rate, not a claim; no anonymous banking). Double-award guarded by opts. */
   var GRADE_COINS = { S: 12, A: 9, B: 6, C: 3, D: 1 };
   function gradeLetter(pct) { pct = Number(pct); return pct >= 95 ? "S" : pct >= 80 ? "A" : pct >= 60 ? "B" : pct >= 40 ? "C" : "D"; }
+  /* A game may pay its coins on a different percentage from the rank it shows, with opts.coinPct
+     (18 Dec 2026: Word Web, where a Rank C round pays 6 coins instead of 3). Ranks are unchanged. */
+  function coinPct(opts) { return (opts && typeof opts.coinPct === "number" && isFinite(opts.coinPct)) ? opts.coinPct : (opts ? opts.pct : null); }
   function coinDot() { return coinSvg(15, ""); }
   function insertLine(mount, node) { var w = mount.querySelector(".ar-watermark"); if (w && w.parentNode === mount) mount.insertBefore(node, w); else mount.appendChild(node); }
   // Win note sits near the TOP of the card (right after the grade) — "alongside
@@ -1140,7 +1143,8 @@
     if (window.AISM_NO_SIGNUP_PROMPT || auth.isLoggedIn() || nudgeSeen() || opts === _nudgedOpts) return;
     _nudgedOpts = opts;
     var pct = (opts && typeof opts.pct === "number" && isFinite(opts.pct)) ? opts.pct : null;
-    armExitPrompt(container, pct);
+    var pay = pct == null ? null : coinPct(opts);
+    armExitPrompt(container, pct, pay);
     if (bumpEnds() < 2) return;           // first end card: never by itself
     setTimeout(function () {
       try {
@@ -1148,13 +1152,13 @@
         if (document.getElementById("aism-auth-ov")) return;      // already registering / logging in
         var card = container && container.querySelector ? container.querySelector(".ar-end") : null;
         if (!card || !document.body.contains(card) || !card.getClientRects().length) return; // card gone: keep the prompt for later
-        showSignupPrompt(pct);
+        showSignupPrompt(pct, null, pay);
       } catch (e) { /* the prompt must never break the arcade */ }
     }, NUDGE_DELAY);
   }
   // The player's next move on this card (Play again, or a Back / More games
   // link) opens the prompt first; "Not now" then carries the move out.
-  function armExitPrompt(container, pct) {
+  function armExitPrompt(container, pct, pay) {
     var card = container && container.querySelector ? container.querySelector(".ar-end") : null;
     if (!card) return;
     function onTap(ev) {
@@ -1168,15 +1172,15 @@
         if (why === "create") return;     // registering instead; the move is dropped
         if (t.tagName === "A") { if (t.href) location.href = t.href; }
         else if (t.isConnected) t.click();
-      });
+      }, pay);
     }
     card.addEventListener("click", onTap, true);
   }
-  function showSignupPrompt(pct, after) {
+  function showSignupPrompt(pct, after, pay) {   // pay: the percentage the coins are paid on, if not pct
     injectCss();
     markNudge();                          // shown = spent, whatever happens next (a reload never re-asks)
     var letter = pct == null ? null : (Arcade.grade ? Arcade.grade(pct).letter : gradeLetter(pct));
-    var worth = letter ? (GRADE_COINS[letter] || 0) : 0;
+    var worth = letter ? (GRADE_COINS[gradeLetter(pay == null ? pct : pay)] || 0) : 0;
 
     var ov = el("div", "aism-ov"); ov.id = "aism-signup-ov";
     var modal = el("div", "aism-modal aism-nudge");
@@ -1226,7 +1230,7 @@
         if (opts && opts !== _lastCardOpts && typeof opts.pct === "number" && isFinite(opts.pct)) {
           _lastCardOpts = opts;
           var letter = (Arcade.grade ? Arcade.grade(opts.pct).letter : gradeLetter(opts.pct));
-          var worth = GRADE_COINS[letter] || 0;
+          var pay = coinPct(opts), worth = GRADE_COINS[gradeLetter(pay)] || 0;
           var mount = container && container.querySelector ? container.querySelector(".ar-end-inner") : null;
           if (auth.isLoggedIn()) {
             /* Optimistic reward beat (2026-08-26): the /award round-trip can
@@ -1259,7 +1263,7 @@
               });
               emit();
             }
-            auth.award(opts.pct).then(function (res) {
+            auth.award(pay).then(function (res) {
               if ((!res || !res.ok) && walletSnap !== before && auth.isLoggedIn()) { walletSnap = before; emit(); }
               if (!mount) return;
               if (!res || !res.ok) {
@@ -1290,7 +1294,7 @@
             });
           } else if (worth > 0) {
             var cta = mount ? registerCta(mount, letter, worth) : null;
-            _pendingRun = { pct: opts.pct, mount: mount, cta: cta, at: Date.now() };
+            _pendingRun = { pct: pay, mount: mount, cta: cta, at: Date.now() };
           }
         }
       } catch (e) { /* the end card must never break */ }

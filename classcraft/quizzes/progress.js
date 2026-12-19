@@ -7,11 +7,16 @@
         - Mission lessons (any lesson with "Mission check" questions, i.e. an
           answer box carrying data-mission="mN"): coins are paid PER MISSION,
           the moment its Mission check is answered correctly, with a "+N" pop.
+          Dec 2026: only once every question of that mission has been attempted
+          (right or wrong, retries are fine). Jumping to the check or the recap
+          through the sections menu used to pay 12 coins for one answer. Until
+          then the strip says how many are left and links to the first one.
           A mission = the screens after the previous Mission check up to and
           including its own. Questions after the last Mission check are paid
           as "Final questions" when the lesson ends. (Oct 2026: a whole lesson
           used to pay at most 12, the same as one 2-minute arcade round.)
-        - Other lessons: one payment when the completion screen opens.
+        - Other lessons: one payment when the completion screen opens, if at
+          least one question was attempted.
         - Each mission/lesson pays once per day on this device.
         - Signed in: banked on the server through Arcade.auth.award(pct), so
           the server's 150-a-day cap applies exactly as in games.
@@ -59,6 +64,9 @@
       file only adds what they lack and is a no-op on lessons without missions.
 
    Storage (browser only; nothing is sent unless the student is signed in):
+     aism-lp-att    sessionStorage {k:<stem>, d:day, f:{key:first verdict}, g:{key:1}}:
+                    today's answers in this tab, so a refresh neither loses an
+                    attempt nor turns a second try into a first
      aism-lp        {v:1, l:{<stem>:{b,s,f,d,t,mm,mr,mn}}, last:{k,u,t,day,done,nx}}
                     (a lesson in progress has mm/mr/mn but no f)
      aism-lp-coins  {pend:[{k,p,c,d}], aw:{<stem> or <stem>#<mission>:day}}
@@ -414,20 +422,24 @@
     var saved = 0;
     claimP = Promise.resolve(auth.pull()).then(function () {
       var w = auth.wallet(), rem = (w && typeof w.capRemaining === "number") ? w.capRemaining : DAILY_CAP;
+      /* An item leaves the list before it is sent and goes back only if the
+         server did not take it, so a refresh part-way cannot bank it twice. */
+      function back(it) { var c2 = coinsStore(); c2.pend.unshift(it); wr(LSC, c2); }
       function next() {
         var cs = coinsStore();
         if (!cs.pend.length) return Promise.resolve();
         var it = cs.pend[0];
         if ((it.c || 0) > rem) return Promise.resolve();          // would exceed today's cap: keep for another day
+        cs.pend.shift(); wr(LSC, cs);
         return auth.award(it.p).then(function (res) {
-          if (!res || !res.ok) return;                            // network/server problem: keep the rest
-          var cs2 = coinsStore(); cs2.pend.shift(); wr(LSC, cs2);
+          if (!res || !res.ok) { back(it); return; }              // network/server problem: keep the rest
           saved += res.credited || 0;
           rem = (res.wallet && typeof res.wallet.capRemaining === "number") ? res.wallet.capRemaining : rem - (res.credited || 0);
           return next();
-        });
+        }, function (e) { back(it); throw e; });
       }
-      return next();
+      // one tab at a time: two open lessons must not bank the same coins
+      return (navigator.locks && navigator.locks.request) ? navigator.locks.request("aism-lp-claim", next) : next();
     }).then(function () {
       claimP = null;
       if (saved > 0) track("Lesson coins: saved", { coins: String(saved) });
@@ -481,6 +493,7 @@
     else if (r.state === "unsaved") { big = "+" + r.coins; sub = "Coins not saved yet. Tap “" + pendingTotal() + " to save” to keep them"; }
     else if (r.state === "held") { big = "+" + r.coins; sub = "Kept on this device, saved next time"; }
     else if (r.state === "cap") { big = "✓"; sub = "Daily coin limit reached (150). Keep learning!"; }
+    else if (r.state === "wait") { big = "✓"; sub = "Answer " + plural(r.left, "skipped question") + " to win its coins"; }
     else if (r.state === "saved") { big = "+" + r.coins; sub = "Saved to your account"; }
     else { big = "✓"; sub = "Coins for this already won today"; }
     if (big === "✓") d.className = "lp-pop quiet"; else d.className = "lp-pop";
@@ -522,9 +535,11 @@
 
   /* First-try verdicts. A question's feedback box (#fb-<key>) turns
      "feedback good" or "feedback bad" when the lesson marks an answer; the
-     first verdict that follows a real click/keypress on that screen counts. */
-  function watchAnswers(screens, onVerdict) {
-    var lastAct = {};
+     first verdict that follows a real click/keypress on that screen counts.
+     onRestored(key) reports an answer put back by the lesson's own resume.
+     Returns {key: screen index} for every question it can follow. */
+  function watchAnswers(screens, onVerdict, onRestored) {
+    var lastAct = {}, keys = {};
     function act(e) {
       if (e && e.isTrusted === false) return;
       var s = e.target && e.target.closest ? e.target.closest(".screen") : null;
@@ -541,46 +556,103 @@
       var idx = screens.indexOf(q.closest(".screen"));
       if (!fb || idx < 0) return;
       seen[key] = true;
+      keys[key] = idx;
       var was = /\b(good|bad)\b/.exec(fb.className);
       was = was ? was[1] : "";
+      if (was) onRestored(key);
       try {
         new MutationObserver(function () {
           var v = /\b(good|bad)\b/.exec(fb.className); v = v ? v[1] : "";
           if (!v || v === was) { was = v; return; }
           was = v;
-          if (!lastAct[idx] || Date.now() - lastAct[idx] > 3000) return;   // restored state, not an answer
+          if (!lastAct[idx] || Date.now() - lastAct[idx] > 3000) { onRestored(key); return; }   // restored state, not an answer
           onVerdict(key, idx, v);
         }).observe(fb, { attributes: true, attributeFilter: ["class"] });
       } catch (e) {}
     });
+    return keys;
+  }
+
+  /* Today's answers in this tab (see Storage above). */
+  var ATT = "aism-lp-att", A = null;
+  function attInit(stem) {
+    try { A = JSON.parse(sessionStorage.getItem(ATT) || "null"); } catch (e) { A = null; }
+    if (!A || A.k !== stem || A.d !== today() || !A.f || !A.g) A = { k: stem, d: today(), f: {}, g: {} };
+  }
+  function attSave(key, v) {
+    if (!(key in A.f)) A.f[key] = v;
+    if (v === "good") A.g[key] = 1;
+    try { sessionStorage.setItem(ATT, JSON.stringify(A)); } catch (e) {}
   }
 
   var M = null;   // mission state for this page
+  var SOLO = null;   // lessons without missions: {n: questions attempted, good: right first time}
   function missionsInit(stem, screens) {
     var plan = missionPlan(screens);
-    if (!plan) return;
-    M = { plan: plan, first: {}, idxOf: {}, done: {}, results: [], stem: stem };
+    attInit(stem);
+    if (!plan) {
+      SOLO = { n: 0, good: 0 };
+      var keys = watchAnswers(screens, function (key, idx, v) { attSave(key, v); soloCount(); }, function () {});
+      var soloCount = function () {
+        SOLO.n = SOLO.good = 0;
+        Object.keys(keys).forEach(function (k) { if (k in A.f) { SOLO.n++; if (A.f[k] === "good") SOLO.good++; } });
+      };
+      soloCount();
+      return;
+    }
+    M = { plan: plan, first: A.f, got: A.g, keys: {}, restored: {}, fin: {}, done: {}, results: [], stem: stem, screens: screens };
     function segOf(idx) {
       for (var i = 0; i < plan.segs.length; i++) if (idx >= plan.segs[i].from && idx <= plan.segs[i].to) return plan.segs[i];
       return (idx >= plan.tail.from && idx <= plan.tail.to) ? plan.tail : null;
     }
-    watchAnswers(screens, function (key, idx, v) {
-      if (!(key in M.first)) { M.first[key] = v; M.idxOf[key] = idx; }
+    M.keys = watchAnswers(screens, function (key, idx, v) {
+      attSave(key, v);
       var seg = segOf(idx);
-      if (seg && seg.key === key && v === "good") payMission(seg);
-    });
+      if (!seg || seg === plan.tail) {
+        if (seg && M.fin.end) payMission(seg);          // a skipped final question, answered after the end screen
+        return;
+      }
+      // the check itself, or a skipped question answered after the check
+      if ((seg.key === key && v === "good") || M.got[seg.key] || M.restored[seg.key]) payMission(seg);
+    }, function (key) { M.restored[key] = true; });
   }
+  /* Where a mission stands: n questions answered today, good of them right first
+     time, and the keys not attempted yet, in screen order. */
+  function tally(seg) {
+    var t = { n: 0, good: 0, left: [] };
+    Object.keys(M.keys).forEach(function (k) {
+      var i = M.keys[k];
+      if (i < seg.from || i > seg.to) return;
+      if (k in M.first) { t.n++; if (M.first[k] === "good") t.good++; }
+      else if (!M.restored[k]) t.left.push(k);
+    });
+    t.left.sort(function (x, y) { return M.keys[x] - M.keys[y]; });
+    return t;
+  }
+  function paidToday(seg) { return coinsStore().aw[M.stem + "#" + seg.id] === today(); }
+  /* Called when a Mission check is answered (and again for each skipped question
+     answered later), and for the tail when the lesson ends. The mission counts as
+     finished with its check; its coins wait until every question was attempted. */
   function payMission(seg) {
     if (!M || M.done[seg.id]) return null;
-    var good = 0, n = 0;
-    Object.keys(M.first).forEach(function (k) {
-      var i = M.idxOf[k];
-      if (i >= seg.from && i <= seg.to) { n++; if (M.first[k] === "good") good++; }
-    });
-    if (!n) return null;                      // nothing answered here on this visit
+    var t = tally(seg);
+    if (!t.n) {                               // nothing answered here today
+      if (seg.id === "end") M.fin.end = true;
+      return null;
+    }
+    var pct = Math.round(100 * t.good / t.n), firstTime = !M.fin[seg.id];
+    M.fin[seg.id] = true;
+    if (firstTime && seg.id !== "end") missionFinished(seg, pct, M.first[seg.key] === "good");   // 7. record + "Mission: completed"
+    if (t.left.length && !paidToday(seg)) {
+      var wait = { state: "wait", coins: 0, left: t.left.length, key: t.left[0], label: seg.label };
+      if (firstTime) track("Lesson coins: mission", { state: "wait" });
+      if (seg.id !== "end") {
+        if (firstTime) pop(seg.label + " complete", wait);
+        try { missionStrip(seg, wait); } catch (e) {}
+      }
+      return Promise.resolve(wait);
+    }
     M.done[seg.id] = true;
-    var pct = Math.round(100 * good / n);
-    if (seg.id !== "end") missionFinished(seg, pct, M.first[seg.key] === "good");   // 7. record + "Mission: completed"
     var p = grant(M.stem + "#" + seg.id, pct).then(function (r) {
       r.label = seg.label;
       track("Lesson coins: mission", { state: r.state });
@@ -590,6 +662,9 @@
     });
     M.results.push(p);
     return p;
+  }
+  function goToQuestion(key) {
+    if (M && M.keys[key] != null && typeof window.show === "function") { try { window.show(M.keys[key]); } catch (e) {} }
   }
 
   /* ---------- 7. missions as the unit: model, #mN navigation, welcome map ---------- */
@@ -928,7 +1003,9 @@
     if (!MS) return;
     var m = null, k;
     for (k = 0; k < MS.list.length; k++) if (MS.list[k].id === seg.id) m = MS.list[k];
-    if (!m || document.getElementById("lp-mstrip-" + m.id)) return;
+    var old = document.getElementById("lp-mstrip-" + (m ? m.id : ""));
+    if (!m || (old && old.getAttribute("data-wait") !== "1")) return;   // once per mission; a waiting strip is brought up to date
+    if (old) old.remove();
     var scr = MS.screens[m.check]; if (!scr) return;
     var fb = seg.key ? document.getElementById("fb-" + seg.key) : null;
     var nextM = null;
@@ -938,18 +1015,21 @@
     else if (r.state === "unsaved") coins = "+" + r.coins + " coins to save";
     else if (r.state === "held") coins = "+" + r.coins + " coins kept on this device";
     else if (r.state === "cap") coins = "daily coin limit reached";
+    else if (r.state === "wait") coins = "answer " + plural(r.left, "skipped question") + " to win its coins";
     else coins = "coins already won today";
     var canSave = !signedIn() && pendingTotal() > 0;
     css(); missionsCss();
     var d = document.createElement("div");
     d.className = "lp-mstrip"; d.id = "lp-mstrip-" + m.id;
     d.setAttribute("role", "status");
+    if (r.state === "wait") d.setAttribute("data-wait", "1");
     d.innerHTML =
       '<span class="lp-mshead">✅ ' + esc(m.label) + " complete · " + esc(coins) + "</span>" +
       '<div class="lp-btns">' +
         (nextM
           ? '<button type="button" data-ms="continue"><small>Next: ' + esc(nextM.label) + " · " + minsText(nextM) + "</small>" + esc(nextM.question || "") + " ➡</button>"
           : '<button type="button" data-ms="continue"><small>Last mission done</small>Finish the lesson ➡</button>') +
+        (r.state === "wait" ? '<button type="button" class="ghost" data-ms="skipped">Go to the skipped question</button>' : "") +
         (canSave ? '<button type="button" class="ghost" data-ms="save"><span class="lp-coin" aria-hidden="true"></span>Save coins</button>' : "") +
         '<button type="button" class="ghost" data-ms="leave">Done for now</button>' +
       "</div>" +
@@ -963,7 +1043,8 @@
       if (!b) return;
       var what = b.getAttribute("data-ms");
       emit("next", m, { what: what });              // lesson-next.js: "Mission next: <what>" with the course props
-      if (what === "continue") {
+      if (what === "skipped") goToQuestion(r.key);
+      else if (what === "continue") {
         if (nextM) { MS.via = "strip"; if (location.hash === "#m" + nextM.n) openMission(nextM, "strip"); else location.hash = "#m" + nextM.n; }
         else if (typeof window.show === "function") { try { window.show(m.check + 1); } catch (x) {} }
       } else if (what === "leave") {
@@ -979,7 +1060,7 @@
         wireInline(d, "mission end");           // sign-up form; registration carries source "mission end"
       }
     });
-    try { d.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+    if (scr.classList.contains("active")) { try { d.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }
   }
 
   function missionsNavInit(stem, screens) {
@@ -1085,14 +1166,21 @@
     if (M) {
       payMission(M.plan.tail);                // questions after the last Mission check
       results = M.results.slice();
+      M.plan.segs.concat([M.plan.tail]).forEach(function (seg) {   // coins still waiting on skipped questions
+        if (M.done[seg.id] || paidToday(seg)) return;
+        var t = tally(seg);
+        if (t.left.length) results.push(Promise.resolve({ state: "wait", coins: 0, left: t.left.length, key: t.left[0] }));
+      });
+    } else if (SOLO && !SOLO.n) {
+      results = [Promise.resolve({ state: "none", coins: 0 })];      // skipped to the end: no question attempted
     } else {
-      results = [grant(stem, pct)];
+      results = [grant(stem, mx > 0 || !SOLO ? pct : Math.round(100 * SOLO.good / SOLO.n))];
     }
     Promise.all(results).then(function (rs) { render(note, rs); }, function () { render(note, []); });
   }
 
   function render(note, rs) {
-    var tot = 0, banked = 0, unsaved = 0, held = 0, cap = false, already = 0, rem = null;
+    var tot = 0, banked = 0, unsaved = 0, held = 0, cap = false, already = 0, rem = null, skipped = 0, skipKey = null, none = false;
     rs.forEach(function (r) {
       if (!r) return;
       if (r.state === "banked") { banked += r.coins; rem = r.rem; }
@@ -1100,6 +1188,8 @@
       else if (r.state === "held") held += r.coins;
       else if (r.state === "cap") cap = true;
       else if (r.state === "already") already++;
+      else if (r.state === "wait") { skipped += r.left; if (!skipKey) skipKey = r.key; }
+      else if (r.state === "none") none = true;
     });
     tot = banked + unsaved + held;
     var mission = !!M;
@@ -1123,9 +1213,14 @@
       html = '<span class="lp-big"><span class="lp-coin"></span>Coins for this lesson already earned today</span>' +
         '<span class="lp-sub">Finish a different lesson, or come back tomorrow.</span>';
     } else {
-      html = '<span class="lp-big"><span class="lp-coin"></span>Lesson complete!</span>';
+      html = '<span class="lp-big"><span class="lp-coin"></span>' + (skipped || none ? "No coins yet" : "Lesson complete!") + "</span>";
     }
+    if (skipped) html += '<span class="lp-sub">There are more coins to win here: ' + plural(skipped, "question") + " not answered yet. Wrong answers are fine, just have a go.</span>" +
+      '<div class="lp-btns"><button type="button" class="ghost" data-skip="1">Go to the first one</button></div>';
+    else if (none) html += '<span class="lp-sub">Coins come from having a go at the questions. Wrong answers are fine.</span>';
     note.innerHTML = html + elementLine();
+    var sk = note.querySelector("[data-skip]");
+    if (sk) sk.addEventListener("click", function () { goToQuestion(skipKey); });
     chip();
     wireSave(note);
     wireInline(note);
@@ -1332,7 +1427,7 @@
     },
     missionTotalMinutes: function () { return MS ? MS.total : 0; },
     missionsDone: function () {                               // finished on this page load (not the tail)
-      var n = 0; if (M) Object.keys(M.done).forEach(function (k) { if (k !== "end") n++; }); return n;
+      var n = 0; if (M) Object.keys(M.fin).forEach(function (k) { if (k !== "end") n++; }); return n;
     },
     takeVia: function () { var v = MS ? MS.lastVia : null; if (MS) MS.lastVia = null; return v; },   // how the welcome screen was left
     openMission: function (n, via) { var m = missionByN(n); if (m) openMission(m, via || "open"); return !!m; },

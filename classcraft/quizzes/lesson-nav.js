@@ -316,7 +316,7 @@
     a.defer = true;
     document.head.appendChild(a);
     var p = document.createElement("script");          // lesson progress, coins and ticks
-    p.src = base + "progress.js?v=20261217";
+    p.src = base + "progress.js?v=20261218";
     p.defer = true;
     document.head.appendChild(p);
     var nt = document.createElement("script");         // notes view on older (non-mission) lessons; no-op on mission lessons

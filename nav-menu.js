@@ -464,7 +464,7 @@
   var GAMES = [
     { id: "arcade", name: "Revision Arcade", line: "22 retro revision games for every subject, level and exam board.",
       href: "/classcraft/arcade.html", img: "/images/nav/revision-arcade.webp" },
-    { id: "blaster", name: "Velvet Blaster", tag: "Velvet Worlds", line: "Every element you collect in the Element Shop opens a 3D world to explore.",
+    { id: "blaster", name: "Velvet Blaster", tag: "Velvet Worlds", line: "Elements 1 to 24 in the Element Shop each have a 3D world to explore.",
       href: "https://velvetworlds.com/blaster/", img: "/images/nav/velvet-blaster.webp" },
     { id: "golf", name: "Velvet Golf", tag: "Velvet Worlds", line: "Mini-golf through the Standard Model, one course for each particle.",
       href: "https://velvetworlds.com/golf/", img: "/images/nav/velvet-golf.webp" }
