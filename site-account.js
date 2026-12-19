@@ -19,7 +19,12 @@
        and pointing to Velvet Worlds. Not on the game page itself. The arcade
        lobby loads this file for it. Safe to delete after NOTE.until, with the
        noteCheck() calls. Plausible: "Launch note: shown" / "opened" / "not now".
-   Reads localStorage "aism-auth" and "aism-wallet" only; sends nothing itself.
+   Reads localStorage "aism-auth" and "aism-wallet". Signed in, it also asks the
+   accounts server for the balance once per page (GET /pull, 19 Dec 2026) and
+   saves it to "aism-wallet": before that the header showed whatever balance
+   the last lesson or arcade page had saved, so a top-up or coins won on
+   velvetworlds.com did not show here (billy showed 5 coins, not ~2000).
+   Pages that load auth.js already pull, so this skips them.
    Plausible (if on the page): "Header log in: opened" {page};
    "Header account menu: opened" {page}; "Header account menu: chosen" {item}. */
 (function () {
@@ -242,6 +247,22 @@
     if (window.__aismPrefs || !document.documentElement.classList.contains("sl")) return;
     var vp = document.createElement("script"); vp.src = "/site-prefs.js?v=20261130"; vp.defer = true; document.head.appendChild(vp);
   }
-  function start() { paint(); setTimeout(paint, 0); setTimeout(paint, 400); setTimeout(noteCheck, 1200); loadPrefs(); }
+  /* Fresh balance from the server (see the note at the top). A failed call,
+     including a 401, changes nothing: auth.js deals with expired sessions. */
+  var API = String(window.AISM_ACCOUNTS_URL || "https://aism-accounts-7aktx.bunny.run").replace(/\/+$/, "");
+  function refresh() {
+    var s = session();
+    if (!s || !window.fetch || (window.Arcade && window.Arcade.auth)) return;   // auth.js is on this page and pulls by itself
+    fetch(API + "/pull", { method: "GET", headers: { authorization: "Bearer " + s.token } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var now = session();
+        if (!d || !d.wallet || !now || now.userId !== s.userId) return;   // logged out or switched account meanwhile
+        try { localStorage.setItem("aism-wallet", JSON.stringify({ uid: s.userId, w: d.wallet })); } catch (e) {}
+        paint();
+      })
+      .catch(function () {});
+  }
+  function start() { paint(); setTimeout(paint, 0); setTimeout(paint, 400); setTimeout(noteCheck, 1200); setTimeout(refresh, 600); loadPrefs(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
