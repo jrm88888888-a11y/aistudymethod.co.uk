@@ -151,7 +151,8 @@
     session: { name: "Class session", instr: "Open the link and complete the steps in order. Answer every question as you go." }
   };
   function instrFor(kind, mission) {
-    if (mission && kind === "lesson") return "Open the link, complete " + mission.label + " and answer every question as you go.";
+    if (mission && kind === "lesson") return "Open the link and complete " + mission.label + " (about " + mission.minutes + " minutes). Stop when you see \u201c" + mission.label + " complete\u201d." +
+      (mission.question ? " In your book, answer this question: " + mission.question + " Bring your answer to the next lesson." : "");
     if (mission && kind === "session") return "Open the link and complete the steps in order (the lesson step is " + mission.label + "). Answer every question as you go.";
     return KIND_TEXT[kind].instr;
   }
@@ -296,6 +297,7 @@
 
     var picks = options.map(function (o) {
       var on = o.ok && (!pre || pre.indexOf(o.id) >= 0);
+      if (preM && o.id !== "lesson" && !pre) on = false;   // one mission preselected: whole-topic steps start unticked
       var h = '<label class="aa-pick' + (o.ok ? "" : " off") + '"><input type="checkbox" value="' + o.id + '"' +
         (on ? " checked" : "") + (o.ok ? "" : " disabled") + "><span><b>" + esc(o.label) + "</b><small>" +
         esc(o.ok ? o.lead : o.why) + "</small></span></label>";
@@ -320,9 +322,10 @@
       '<p class="aa-get" aria-live="polite"></p>' +
       '<div class="aa-row">' +
         '<button type="button" class="aa-b aa-main" data-r="copy">📋 Copy link</button>' +
+        '<button type="button" class="aa-b" data-r="copytext">📝 Copy with instructions</button>' +
         '<button type="button" class="aa-b" data-r="teams">Microsoft Teams</button>' +
         '<button type="button" class="aa-b" data-r="classroom">Google Classroom</button>' +
-        '<button type="button" class="aa-b" data-r="qr">▦ QR code</button>' +
+        '<button type="button" class="aa-b" data-r="qr" style="grid-column:1/-1">▦ QR code</button>' +
       "</div>" +
       '<p class="aa-msg" role="status" aria-live="polite"></p><p class="aa-links">';
     if (opts.course) html += '<a href="' + esc(opts.course.url) + '">All ' + esc(opts.course.name) + " lessons, in order →</a>";
@@ -375,13 +378,21 @@
           '. <a href="' + esc(sel.url) + '" target="_blank" rel="noopener">Preview ↗</a>';
       } else if (sel.mission) {
         get.innerHTML = "Students go straight to <b>" + esc(sel.mission.label) + "</b> of the mini-lesson (" + minsText(sel.mission) + ")" +
+          (options.some(function (x) { return x.ok && x.id !== "lesson"; }) ? ". The quiz and games cover the whole topic, so they are left out unless you tick them" : "") +
           '. <a href="' + esc(sel.url) + '" target="_blank" rel="noopener">Preview ↗</a>';
       } else {
         get.innerHTML = "Students go straight to the " + esc(KIND_TEXT[sel.kind].name.toLowerCase()) +
           '. <a href="' + esc(sel.url) + '" target="_blank" rel="noopener">Preview ↗</a>';
       }
     }
-    dlg.querySelector(".aa-picks").addEventListener("change", refresh);
+    dlg.querySelector(".aa-picks").addEventListener("change", function (e) {
+      // choosing one mission unticks the quiz and the games (they cover the whole topic); a teacher can tick them again
+      var t = e.target;
+      if (t && t.name === "aa-m" && t.value !== "0" && t.checked) {
+        [].forEach.call(dlg.querySelectorAll(".aa-picks > .aa-pick input:checked"), function (i) { if (i.value !== "lesson") i.checked = false; });
+      }
+      refresh();
+    });
     refresh();
 
     function close() {
@@ -413,7 +424,10 @@
       var title = KIND_TEXT[sel.kind].name + (sel.mission ? " (" + sel.mission.label + ")" : "") + ": " + opts.title;
       var link = tagged(sel.url, route, sel.kind);
       track("Teacher: assign", { route: route, kind: sel.kind, steps: sel.ids.join("+"), mission: sel.mission ? String(sel.mission.n) : "all" });
-      if (route === "copy") {
+      if (route === "copytext") {
+        copyText(title + "\n" + instrFor(sel.kind, sel.mission) + "\n" + link).then(function () { msg.textContent = "Instructions and link copied. Paste them wherever you set work."; },
+          function () { msg.textContent = "Copy didn't work here. The link is: " + link; });
+      } else if (route === "copy") {
         copyText(link).then(function () { msg.textContent = "Link copied. Paste it wherever you set work."; },
           function () { msg.textContent = "Copy didn't work here. The link is: " + link; });
       } else if (route === "teams") {

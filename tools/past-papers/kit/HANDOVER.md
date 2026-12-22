@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 18 Dec 2026: GCSE History AQA 8145 and Edexcel 1HI0 built by OPTION; earlier 17 Dec: GCSE Business, GCSE Religious Studies A, GCSE English Literature by set text)
+# Past papers: handover for a new chat (updated 18 Dec 2026: GCSE Design and Technology AQA 8552 added; GCSE History AQA 8145 and Edexcel 1HI0 built by OPTION; earlier 17 Dec: GCSE Business, GCSE Religious Studies A, GCSE English Literature by set text)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 64 courses built (GCSE History AQA and Edexcel added 18 Dec, option layout: see its section; GCSE English Literature AQA and Edexcel added 17 Dec, set-text layout; GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 65 courses built (GCSE Design and Technology AQA added 18 Dec; GCSE History AQA and Edexcel added 18 Dec, option layout: see its section; GCSE English Literature AQA and Edexcel added 17 Dec, set-text layout; GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -88,6 +88,17 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
 - Mini-lessons linked per option: AQA 9, Pearson 10 (lesson links 787 -> 806).
 - Tools: history/{hist_aqa_cat.py, hist_aqa.py, hist_ed_cat.py, hist_ed.py, hist_spec.py (units + speclists), hist_pack.py, hist_finalize.py, patch_builder_option.py}, units-history-gcse-{aqa,edexcel}.json, speclists-{aqa,edexcel}/. Work: _tmp/hist-aqa, _tmp/hist-ed (pdf, txt/raw, out.json, fails.txt, covers.txt), _tmp/hist-specs, _tmp/hist-pack (packets, allparts.json), _tmp/hist-tag/out (hK_*, hR_*, settled.json; also _tmp/_pack/hist-opus-out.tgz), _tmp/hist-final (data files), _tmp/hist-preview.
 - A-level History (item 11) can reuse "index": "option".
+
+## GCSE Design and Technology (built 18 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
+| course (data file) | page | spec | series | papers | parts (rows) | low re-checked (same / settled) |
+|---|---|---|---|---|---|---|
+| design-technology-gcse-aqa | /past-papers/gcse/design-and-technology/aqa/ | 8552 Version 1.2 (6 June 2022; filestore copy; AQA's spec page lists the PDF without a version) | Nov 2020, Nov 2021, June 2022-2025, Sample set 1 | 7 of 7 | 256 (205 rows) | 16 (6 / 10) |
+- Entries: AQA 67.2% of 75,705 (AQMR 2024-25). Only AQA built. Paper 1 is the only written paper (NEA not indexed); AQA keeps Nov 2020 onwards (files AQA-8552W-* to June 2023, AQA-85521-* from June 2024); no June 2026 yet; Nov 2020/2021 papers and MSs print June 2020/2021 (moved sittings; AQA's labels kept).
+  No examiners' reports for Nov 2020 (AQA's "Nov 2020" report is the NEA one), Nov 2021 or the sample. NEA examiner reports are not linked.
+- Checks (every paper passes, nothing dropped): all compulsory, cover 100 = Section A 20 (Q01-10 multiple choice) + B 30 + C 50, section totals checked; "[2 x 2 marks]" = 4; each part's MS row mark checked where printed (combined MS rows "20  1,2,3" serve each listed part; Sample set 1 Q18 MS splits 8 AO3 + 2 AO4).
+- Codes: AQA's subsection numbers 3.1.1 ... 3.3.11 (3.1.6.1/3.1.6.2 kept as 3.1.6). Calculations filed under the subsection whose context they use (several to 3.3.9 Material management, which lists the quantity/area/volume calculations). No AQA GCSE D&T mini-lessons exist (only adventures), so none linked.
+- Re-check: 16 low (6.3%: mostly calculations and figure-dependent parts); blind Opus re-check agreed on 6; 10 settled by reading the question against the spec (list in _tmp/dt-tag/out/settled.json, e.g. June 2025 Q24 production-cost comparison -> 3.2.7, Nov 2021 Q13 paint quantity/waste -> 3.3.9, Nov 2020 Q16.1 stock form + finish -> 3.2.6 and 3.2.9).
+- Tools: dt_aqa_cat.py, dt_aqa.py, design-technology/{dt_spec.py, dt_finalize.py, units-*.json, speclist-*.txt}; template kit/template-dtA.txt. Work: _tmp/dt-aqa (resources.html, items.json, pdf, txt, m-dt.json), _tmp/dt-pack, _tmp/dt-tag/out (also _tmp/_pack/dt-opus-out.tgz), _tmp/dt-final.
 
 ## A-level Further Maths (built 16 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers in topic index | parts | low re-checked (same / one accepts other / settled) |
@@ -278,7 +289,7 @@ has public (AQA ~3 years, Pearson back to 2017, OCR 5 years) and which board lea
 6. DONE 17 Dec: GCSE English Literature AQA (8702) and Edexcel (1ET0), indexed by SET TEXT (see its section). The set-text layout ("index": "set text") is reusable for A-level English Literature.
 7. DONE 18 Dec: GCSE History (AQA 8145, Edexcel 1HI0), indexed by OPTION (see its section).
 Added 17 Dec 2026 (Ofqual AQMR 2024-25 certificates, Table_8 GCSE / Table_10 A level; written papers only, NEA/coursework not indexed):
-8. GCSE Design and Technology: AQA 8552 (67.2% of 75,705). One written paper; check how many years AQA has public.
+8. DONE 18 Dec: GCSE Design and Technology AQA 8552 (see its section).
 9. GCSE Food Preparation and Nutrition: AQA 8585 (57.7% of 53,935); Eduqas C560P (WJEC 33.9%) if its papers are free.
 10. GCSE Psychology (AQA 8182) and GCSE Sociology (AQA 8192): "social science subjects" 48,610, AQA 66.7%. Copy psy_aqa.py / soc_aqa.py.
 11. A-level History: AQA 7042 (45.1%), OCR H505 (24.3%), Edexcel 9HI0 (30.6%) of 40,305; indexed by option, reusing item 7's layout.

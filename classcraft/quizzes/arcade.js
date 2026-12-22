@@ -1903,6 +1903,15 @@
                              card (drills excluded)
        'Arcade run: end'     the end card of a run that started
        'Arcade: play again'  the end card's (or the drill's) Play again
+       'Arcade run: quit'    the page is left (pagehide) while a run is under
+                             way: started, no end card yet. Props add answers
+                             (how many sfx.correct/wrong calls in the run,
+                             banded 1, 2, 3, 4-5, 6-10, 11-20, 21+), last
+                             (right / wrong: the final answer before leaving)
+                             and time in the run (<15s, 15-59s, 1-2m, 3m+).
+                             Runs that vanish with no end and no quit were lost
+                             to a closed or backgrounded tab (Dec 2026, added
+                             21 Dec).
      Props: game (page slug; legacy template pages by type, e.g.
      legacy-mob-quiz), level, entry (lobby / quick-play / revise / lesson /
      vocab-hub / external / direct / other); on end also rank (S–D) and an
@@ -1913,6 +1922,7 @@
     // the "wrong" sound, which must not count as a run).
     if (!/\/classcraft\/(quizzes\/|vocab-hub\/game-|games\/)/.test(location.pathname)) return;
     let started = false;
+    let nAns = 0, lastRes = 'n/a', t0 = 0, quitSent = false;
     function send(name, props) {
       try { if (typeof window.plausible === 'function') window.plausible(name, { props: props }); } catch (e) {}
     }
@@ -1961,18 +1971,41 @@
       if (typeof pct !== 'number' || !isFinite(pct)) return 'n/a';
       return pct < 40 ? '<40%' : pct < 60 ? '40-59%' : pct < 80 ? '60-79%' : pct < 95 ? '80-94%' : '95%+';
     }
+    // Arcade.sfxFx: the same sounds without counting as an answer, for game
+    // moments that are not answers (a missed claw grab, a Pac-Man death).
+    // Pages call (Arcade.sfxFx || Arcade.sfx).wrong() so an old cached copy
+    // of this file still plays the sound.
+    Arcade.sfxFx = { correct: Arcade.sfx && Arcade.sfx.correct, wrong: Arcade.sfx && Arcade.sfx.wrong };
     ['correct', 'wrong'].forEach(function (k) {
       const f = Arcade.sfx && Arcade.sfx[k];
       if (typeof f !== 'function') return;
       Arcade.sfx[k] = function () {
         try {
           if (!started && !document.body.classList.contains('ar-drilling')) {
-            started = true;
+            started = true; nAns = 0; t0 = Date.now(); quitSent = false;
             send('Arcade run: start', props());
           }
+          if (started) { nAns++; lastRes = (k === 'correct') ? 'right' : 'wrong'; }
         } catch (e) {}
         return f.apply(this, arguments);
       };
+    });
+    function ansBand(n) {
+      return n <= 3 ? String(n) : n <= 5 ? '4-5' : n <= 10 ? '6-10' : n <= 20 ? '11-20' : '21+';
+    }
+    function timeBand(ms) {
+      const s = ms / 1000;
+      return s < 15 ? '<15s' : s < 60 ? '15-59s' : s < 180 ? '1-2m' : '3m+';
+    }
+    // Leaving mid-run. fetch keepalive in the Plausible script lets this
+    // survive the unload. Once per run; a bfcache restore that carries on
+    // playing and then finishes will also log an end (rare, accepted).
+    window.addEventListener('pagehide', function () {
+      try {
+        if (!started || quitSent) return;
+        quitSent = true;
+        send('Arcade run: quit', props({ answers: ansBand(nAns), last: lastRes, time: timeBand(Date.now() - t0) }));
+      } catch (e) {}
     });
     const _rec = Arcade.renderEndCard;
     Arcade.renderEndCard = function (container, opts) {

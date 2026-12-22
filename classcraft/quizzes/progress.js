@@ -249,6 +249,16 @@
     return n;
   }
 
+  /* A single mission set by a teacher (assign link or class session, opened at #mN): its number, else 0.
+     The mission-complete strip then says the set task is done (teacher audit, Dec 2026). */
+  var SET_M = (function () {
+    try {
+      var h = /^#m(\d+)$/.exec(location.hash || "");
+      if (h && (/[?&]utm_source=assign\b/.test(location.search) || /\/teach\/session\.html/.test(document.referrer || ""))) return parseInt(h[1], 10);
+    } catch (e) {}
+    return 0;
+  })();
+
   /* ---------- continue strip ---------- */
   function strip() {
     if (/-mini-lesson\.html$/.test(location.pathname)) return;
@@ -1025,6 +1035,7 @@
     if (r.state === "wait") d.setAttribute("data-wait", "1");
     d.innerHTML =
       '<span class="lp-mshead">✅ ' + esc(m.label) + " complete · " + esc(coins) + "</span>" +
+      (SET_M === m.n ? '<small style="display:block;margin:2px 0 8px"><b>That is the task your teacher set.</b></small>' : "") +
       '<div class="lp-btns">' +
         (nextM
           ? '<button type="button" data-ms="continue"><small>Next: ' + esc(nextM.label) + " · " + minsText(nextM) + "</small>" + esc(nextM.question || "") + " ➡</button>"

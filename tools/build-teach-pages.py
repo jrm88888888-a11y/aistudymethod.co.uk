@@ -329,6 +329,23 @@ def main():
                 for s in sibs)
             boards = f'<h2 class="tc-h2">{"Other AP courses" if d["l"] == "ap" else "Other exam boards"}</h2><div class="tc-boards">{chips}</div>'
 
+        # What the course actually has (teacher audit, 17 Dec 2026): the intro and this list used to offer
+        # "quiz, lesson, games or any mix" on every course, including the 66 with lessons only.
+        has_q = any((r[3] if len(r) > 3 else 0) for r in main_rows + extra_rows)
+        has_g = bool(d['a']) and any(r[2] for r in main_rows + extra_rows)
+        if has_q and has_g:
+            set_txt, hw_txt, retr_txt = 'to choose what to set (quiz, lesson, games or any mix)', 'set a lesson, quiz or game.', 'a short quiz or game on an earlier topic.'
+            test_li = '<li><b>Before a test:</b> a class session takes students through the quiz, the lesson and the games in order.</li>'
+        elif has_q:
+            set_txt, hw_txt, retr_txt = 'to choose what to set (quiz, lesson or both)', 'set a lesson or quiz.', 'a quiz on an earlier topic.'
+            test_li = '<li><b>Before a test:</b> a class session takes students through the quiz and the lesson in order.</li>'
+        elif has_g:
+            set_txt, hw_txt, retr_txt = 'to choose what to set (lesson, games or both)', 'set a lesson or game.', 'a game on an earlier topic.'
+            test_li = '<li><b>Before a test:</b> a class session takes students through the lesson and the games in order.</li>'
+        else:
+            set_txt, hw_txt, retr_txt, test_li = 'to set a lesson, or one mission of it,', 'set a lesson, or one mission of it.', 'one mission from an earlier topic.', ''
+            if not d.get('m'):   # older lessons with no missions
+                set_txt, hw_txt, retr_txt = 'to set a lesson', 'set a lesson.', 'a lesson on an earlier topic.'
         uses = (('<h2 class="tc-h2">How teachers use these resources</h2><ul class="tc-uses">'
                  '<li><b>Teaching in class:</b> each lesson has free <b>class slides</b>: a ready-to-teach, 60-minute PowerPoint lesson for every mission, '
                  'with the hook video built in, worked examples, practice and an exam question. A <b>unit plan</b> for each topic sets out the lesson sequence, '
@@ -336,10 +353,10 @@ def main():
                  '<li><b>Catching up after absence:</b> send the link to the online lesson. A student who missed the topic works through it on their own, one mission at a time.</li>'
                  '<li><b>Going over it again:</b> set the online lesson for students who didn\'t get it the first time. Each mission opens with a question and checks every step.</li>')
                 if has_slides else '<h2 class="tc-h2">How teachers use these lessons</h2><ul class="tc-uses">') + (
-                '<li><b>Homework:</b> set a lesson, quiz or game. Students get instant feedback on every question.</li>'
+                f'<li><b>Homework:</b> {hw_txt} Students get instant feedback on every question.</li>'
                 '<li><b>Cover lessons:</b> students work through a lesson on their own. No login or account needed.</li>'
-                '<li><b>Retrieval practice and starters:</b> a short quiz or game on an earlier topic.</li>'
-                '<li><b>Before a test:</b> a class session takes students through the quiz, the lesson and the games in order.</li>'
+                f'<li><b>Retrieval practice and starters:</b> {retr_txt}</li>'
+                f'{test_li}'
                 '</ul>')
         ld = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': f'{name} mini-lessons',
               'numberOfItems': n,
@@ -360,12 +377,12 @@ def main():
         if d['l'] == 'ap':
             hero_h1 = e(name.replace('AP ', 'AP\u00ae ', 1)) + ': short lessons to assign, unit by unit'
             hero_p = (f'{n} short, curiosity-driven {e(name)} lessons in {e(doc)} order, each labeled with its College Board unit and topic numbers. '
-                      'Use them alongside AP Classroom practice: they build the understanding behind the questions, one mission (about 20 minutes) at a time. '
-                      'No student login needed. Press <b>Assign</b> to choose what to set (quiz, lesson or both) and share it through Google Classroom, Teams, a link or a QR code.')
+                      'Use them alongside AP Classroom practice: they build the understanding behind the questions, one mission (about 10 minutes) at a time. '
+                      f'No student login needed. Press <b>Assign</b> {set_txt} and share it through Google Classroom, Teams, a link or a QR code.')
         else:
             hero_h1 = f'{e(name)}: free lessons to set your class'
             hero_p = (f'{n} free interactive {e(name)} lesson{"s" if n != 1 else ""}{order_txt}, for class work, homework, cover or retrieval practice. No student login needed. '
-                      'Press <b>Assign</b> to choose what to set (quiz, lesson, games or any mix) and share it through Teams, Google Classroom, a link or a QR code.')
+                      f'Press <b>Assign</b> {set_txt} and share it through Teams, Google Classroom, a link or a QR code.')
             if slide_rows:
                 hero_p += (' Every lesson also has free <b>class slides</b>: a ready-to-teach PowerPoint lesson for each mission.'
                            if len(slide_rows) == n else ' Lessons marked <b>Class slides</b> also have a ready-to-teach PowerPoint lesson for each mission.')
