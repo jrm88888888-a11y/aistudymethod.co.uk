@@ -1,4 +1,4 @@
-# Past papers: handover for a new chat (updated 22 Dec 2026: GCSE Food Preparation and Nutrition, GCSE Psychology, GCSE Sociology (AQA) and A-level Geography AQA added, then A-level History AQA and Edexcel and A-level Geography Edexcel; only OCR H481 and H505 left, see 'Batch 22 Dec'; 18 Dec: GCSE Design and Technology AQA 8552; GCSE History AQA 8145 and Edexcel 1HI0 built by OPTION; earlier 17 Dec: GCSE Business, GCSE Religious Studies A, GCSE English Literature by set text)
+# Past papers: handover for a new chat (updated 22 Dec 2026: GCSE Food Preparation and Nutrition, GCSE Psychology, GCSE Sociology (AQA) and A-level Geography AQA added, then A-level History AQA and Edexcel and A-level Geography Edexceland OCR A-level History H505 and Geography H481: batch complete, see 'Batch 22 Dec'; 18 Dec: GCSE Design and Technology AQA 8552; GCSE History AQA 8145 and Edexcel 1HI0 built by OPTION; earlier 17 Dec: GCSE Business, GCSE Religious Studies A, GCSE English Literature by set text)
 
 Site root on Billy's Mac: /Users/james/Desktop/Websites/AI Study Method
 Build (from the site root): python3 tools/past-papers/build-past-papers.py classcraft/_data/past-papers/*.json
@@ -19,7 +19,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
   the AQA Physics human check sheet serves the same purpose and is still unfilled. Offer a sample sheet when he wants to do it.
 
 ## State
-- 72 courses built (22 Dec: A-level History AQA and Edexcel (option layout), A-level Geography Edexcel, GCSE Food Preparation and Nutrition AQA, GCSE Psychology AQA, GCSE Sociology AQA, A-level Geography AQA; GCSE Design and Technology AQA added 18 Dec; GCSE History AQA and Edexcel added 18 Dec, option layout: see its section; GCSE English Literature AQA and Edexcel added 17 Dec, set-text layout; GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
+- 74 courses built (22 Dec: A-level History AQA, Edexcel and OCR (option layout), A-level Geography Edexcel and OCR, GCSE Food Preparation and Nutrition AQA, GCSE Psychology AQA, GCSE Sociology AQA, A-level Geography AQA; GCSE Design and Technology AQA added 18 Dec; GCSE History AQA and Edexcel added 18 Dec, option layout: see its section; GCSE English Literature AQA and Edexcel added 17 Dec, set-text layout; GCSE Geography, A-level Further Maths, A-level Economics, A-level Business and A-level Sociology added 16 Dec; GCSE Business AQA, Edexcel and OCR and GCSE Religious Studies AQA A 17 Dec: see their sections). AQA, Edexcel, OCR (GCSE and A-level sciences and maths, A-level Psychology, GCSE Computer Science) and CCEA (below).
 - GCSE Computer Science (AQA, OCR, Edexcel): single Opus tagging pass, pending_check true, second check still to do. Gaps:
   AQA June 2024/2025 Paper 1 and sample sets by year only; OCR 6 parts dropped; Edexcel Paper 2 by year only.
 - The AQA Physics human check sheet is still unfilled.
@@ -89,7 +89,7 @@ Build (from the site root): python3 tools/past-papers/build-past-papers.py class
 - Tools: history/{hist_aqa_cat.py, hist_aqa.py, hist_ed_cat.py, hist_ed.py, hist_spec.py (units + speclists), hist_pack.py, hist_finalize.py, patch_builder_option.py}, units-history-gcse-{aqa,edexcel}.json, speclists-{aqa,edexcel}/. Work: _tmp/hist-aqa, _tmp/hist-ed (pdf, txt/raw, out.json, fails.txt, covers.txt), _tmp/hist-specs, _tmp/hist-pack (packets, allparts.json), _tmp/hist-tag/out (hK_*, hR_*, settled.json; also _tmp/_pack/hist-opus-out.tgz), _tmp/hist-final (data files), _tmp/hist-preview.
 - A-level History (item 11) can reuse "index": "option".
 
-## Batch 22 Dec 2026 (build-order items 9-12): four courses and later three more built; OCR left
+## Batch 22 Dec 2026 (build-order items 9-12): four courses and later three more built; batch complete
 Built (single Opus pass + blind re-check of low-confidence parts, pending_check true):
 | course (data file) | page | spec | series | papers | parts (rows) | low (re-check same / settled by reading) |
 |---|---|---|---|---|---|---|
@@ -121,8 +121,20 @@ Second part of the batch (built 22 Dec, single Opus pass, pending_check true):
 - Mini-lessons linked: History AQA 8, Edexcel 8; Geography 11.
 - Tools: geoa_edexcel.py, geography-a/{geoa_spec_ed.py, geoa_pack_ed.py}, history/{hista_cat.py, hista_aqa.py, hista_ed.py, hista_spec.py, hista_pack.py, hista_finalize.py (all three courses)}, templates kit/template-{histaK,geoaE}.txt. Work: _tmp/hista-aqa, _tmp/hista-ed, _tmp/geoa-ed, _tmp/hista-pack, _tmp/ha-tag (tags; also _tmp/_pack/ha-opus-out.tgz), _tmp/ha-final.
 - While the 22 Dec builder/science-page changes are uncommitted, restore reshuffled pages from a copy of the folder taken before the build, NOT from HEAD.
-Still to do in this batch:
-- OCR H481 (Geography, 14.4%) and H505 (History, 24.3%): ocr.org.uk's Cloudflare page never clears in the built-in browser and shows no tick box; needs Billy's Chrome with the Claude in Chrome extension connected.
+OCR (built 22 Dec; papers downloaded through Billy's Chrome after he ticked Cloudflare's box; single Opus pass, pending_check true):
+| course (data file) | page | spec | series | papers | parts | low |
+|---|---|---|---|---|---|---|
+| history-a-level-ocr | /past-papers/a-level/history/ocr/ | H505 Version 3.2 (July 2026) | Nov 2021, June 2022-2025 | 284 of 285 | 1,071 | 2 |
+| geography-a-level-ocr | /past-papers/a-level/geography/ocr/ | H481 Version 2.1 (June 2026) | same | 15 of 15 | 296 | 18 |
+- Checks: every paper passes. History: Y1xx 30 + one of 20/20 = 50; Y2xx 10 + 20 = 30; Y3xx 30 + two of three 25s = 80. Geography: options equal, 66/66/108. All 166 examiners' report links tested. Every question is on its linked page.
+- Gaps: June 2025 Y314 (German nationalism) left out: OCR's question-paper link (752160) serves the Y303 MARK SCHEME (check later whether OCR has fixed it). June 2024 Y105: OCR's server refuses the mark scheme (406), so its 3 questions have no mark-scheme link. Y211 (Mughal Empire) has no papers on OCR's page. No June 2026 papers. Sample materials exist (question paper and mark scheme in one PDF) but are not indexed. Resource booklets not linked.
+- Hand fixes: Nov 2021 Y104 and Y113 page 4 has no text layer (Q2 and Q3 read from the page image); Nov 2021 Y311 Q4 mark-scheme page set by hand; June 2024 Y210 footers print Y201. Five Nov 2021/June 2023 covers are pictures (totals checked by pattern).
+- Low confidence: settled by reading the mark schemes (_tmp/oc-tag/settled.json), not by a second tagger. Skill-only parts (June 2024 litter survey, OS map, soil figures) are listed under the topic as a whole.
+- Our key form for Geography: OCR's topic number + its key idea (1.1.1.2a = topic 1.1.1, key idea 2.a). Key topics with no question yet: 14 in History, 5 in Geography (1.1.1.3a, 2.2.3.1a, 2.2.4.1a, 3.2.5a, 3.3.5b).
+- Mini-lessons linked: History 8, Geography 14.
+- HOW TO DOWNLOAD FROM OCR (much faster than one file at a time): once Billy has ticked the box in Chrome, run JavaScript in that tab: list a[href*="/Images/"] by series heading (A-level first, then AS with the same titles), fetch 4 at a time into memory, save ONE .bin plus an index .json to ~/Downloads, unpack with history/hista_ocr_cat.py.
+- Tools: geoa_ocr.py, history/{hista_ocr_cat.py, hista_ocr.py, hista_ocr_spec.py (both subjects), hista_ocr_pack.py (both), hista_ocr_finalize.py (both)}, kit/template-ocrHG.txt. Work: _tmp/hista-ocr, _tmp/geoa-ocr, _tmp/oc-tag, _tmp/oc-final.
+Nothing left in this batch. A rebuild also reshuffles tied sample-set rows on A-level and GCSE History AQA: restore them like the others.
 
 ## GCSE Design and Technology (built 18 Dec 2026; single Opus pass + low-confidence re-check, pending_check true)
 | course (data file) | page | spec | series | papers | parts (rows) | low re-checked (same / settled) |
@@ -327,8 +339,8 @@ Added 17 Dec 2026 (Ofqual AQMR 2024-25 certificates, Table_8 GCSE / Table_10 A l
 8. DONE 18 Dec: GCSE Design and Technology AQA 8552 (see its section).
 9. DONE 22 Dec: GCSE Food Preparation and Nutrition AQA 8585 (Eduqas C560P: papers not public, not built). See 'Batch 22 Dec'.
 10. DONE 22 Dec: GCSE Psychology AQA 8182 and GCSE Sociology AQA 8192. See 'Batch 22 Dec'.
-11. A-level History: AQA 7042 (45.1%) and Edexcel 9HI0 (30.6%) of 40,305 DONE 22 Dec, by option; OCR H505 (24.3%) needs the Cloudflare tick.
-12. A-level Geography: AQA 7037 DONE 22 Dec; Edexcel 9GE0 (40.6%) DONE 22 Dec; OCR H481 (14.4%) needs the Cloudflare tick.
+11. A-level History: AQA 7042 (45.1%) and Edexcel 9HI0 (30.6%) of 40,305 DONE 22 Dec, by option; OCR H505 (24.3%) DONE 22 Dec.
+12. A-level Geography: AQA 7037 DONE 22 Dec; Edexcel 9GE0 (40.6%) DONE 22 Dec; OCR H481 (14.4%) DONE 22 Dec.
 After these: A-level English Literature (34,430; set-text layout from item 6), A-level Politics (Edexcel 9PL0 77.6% of 20,195), A-level Computer Science (OCR H446 68.4% of 17,995).
 Later: CCEA versions of the above. Leave out: GCSE English Language (same question types every year, a topic index adds little),
 AP (College Board refuses use with AI, so tagging would have to be by hand), IB (papers not free), Art, PE, languages (coursework/audio).
