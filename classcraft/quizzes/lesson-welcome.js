@@ -24,7 +24,15 @@
    The welcome screen stays invisible (lesson-fonts.css) until html.lw-ready, set here.
    If anything it needs is missing it leaves the page as it was.
 
-   Plausible event: "Welcome: click" {to = start | notes | mission | section | resume}. */
+   Plausible event: "Welcome: click" {to = start | notes | mission | section | resume | guess}.
+
+   Opening-question trial (22 Dec 2026). On about 2,900 lessons Mission 1's "Make a guess" sits on
+   the next screen. Half of devices (localStorage aism-trial-guess = "guess" | "plain", drawn once)
+   see that question on this screen, where the picture would be: a tap records the same guess and
+   starts Mission 1.
+   Lessons that already have a guess here, teacher-set links and returning pupils are not in it.
+   Event "Opening question trial" {group, step = shown | started | m1 done}. To end the trial, make
+   trialGroup() return "guess" or "plain" for everyone. */
 (function () {
   "use strict";
   if (window.__lw) return;
@@ -57,6 +65,7 @@
       "html.lw-on .topbar,html.lw-on .app>.spec,html.lw-on .catchup,html.lw-on .ln-rail,html.lw-on .app>.nav,html.lw-on .lnp-row{display:none!important}" +
       "html.lw-on body>.app{max-width:1120px}" +
       "html.lw-on .backstrip{margin-top:0!important}" +
+      "@media(max-width:1199px){html.lw-on body>.app{padding-top:0!important}}" +      /* newer lessons pad the top for the Sections pill, which is hidden here */
       "html.lw-on .lw-hide{display:none!important}" +
       /* hero */
       ".lw-hero{display:flex;flex-wrap:wrap;gap:24px 28px;align-items:flex-start;margin:4px 0 22px;text-align:left}" +
@@ -79,6 +88,12 @@
       ".lw-btn:focus-visible,.lw-card:focus-visible{outline:3px solid #0a6b5e;outline-offset:3px}" +
       ".lw-btn svg{flex:none}" +
       ".lw-hint{font-size:.92rem;color:var(--soft,#5b5670)}" +
+      ".lw-side>.lw-guess{margin:0 0 14px!important}" +
+      ".lw-guess{display:flex;flex-direction:column;gap:8px;padding:14px;border:3px solid var(--ink,#2c2840);border-radius:16px;background:#fff6db;color:var(--ink,#2c2840)}" +
+      ".lw-gq{margin:0 0 2px;font-family:'Fredoka',sans-serif;font-weight:600;font-size:1.08rem;line-height:1.28}" +
+      ".lw-gc{min-height:44px;padding:8px 12px;border:2px solid var(--ink,#2c2840);border-radius:12px;background:#fff;color:#2c2840;font-family:'Nunito',sans-serif;font-weight:700;font-size:.96rem;line-height:1.3;text-align:left;cursor:pointer}" +
+      ".lw-gc:hover{background:#ffe9ae}.lw-gc:focus-visible{outline:3px solid #0a6b5e;outline-offset:2px}" +
+      ":root[data-theme=\"dark\"] .lw-guess{background:#3a3420;color:#fff}" +
       ".lw-main .resume{width:100%;box-sizing:border-box}" +
       /* the grid */
       ".lw-h{font-family:'Fredoka',sans-serif;font-weight:600;font-size:1.45rem;margin:4px 0 12px;text-align:left}" +
@@ -109,9 +124,52 @@
 
   var S = null;   // state once the hero is built
 
+  /* ---- opening-question trial ---- */
+  var T = null;   // { group, sent: {} } once this lesson turns out to be in the trial
+  function trialGroup() {
+    try {
+      var g = localStorage.getItem("aism-trial-guess");
+      if (g !== "guess" && g !== "plain") { g = Math.random() < 0.5 ? "guess" : "plain"; localStorage.setItem("aism-trial-guess", g); }
+      return g;
+    } catch (e) { return "plain"; }
+  }
+  function trialStep(step) {
+    if (!T || T.sent[step]) return;
+    T.sent[step] = 1;
+    try {
+      var f = function () { if (window.plausible) window.plausible("Opening question trial", { props: { group: T.group, step: step } }); };
+      if (window.aismWhenSeen) window.aismWhenSeen(f); else f();
+    } catch (e) {}
+  }
+  function trialSetup() {
+    if (!S || T || !S.missionMode || S.w.querySelector(".ks3-guess") || (S.resume && !S.resume.hidden)) return;
+    var scr = screensList()[1], box = scr && scr.querySelector(".ks3-guess[data-guess]");
+    var chips = box ? all(box, ".ks3-chip") : [], q = box && box.querySelector(".ks3-guess-q");
+    if (!q || chips.length < 2) return;
+    T = { group: trialGroup(), sent: {} };
+    trialStep("shown");
+    if (T.group !== "guess") return;
+    var c = el("div", "lw-guess lw-x");
+    c.setAttribute("role", "group");
+    c.setAttribute("aria-label", "Mission 1 opening question");
+    c.appendChild(el("p", "lw-gq", clean(q.textContent)));
+    chips.forEach(function (chip) {
+      var b = el("button", "lw-gc", chip.textContent.trim());
+      b.type = "button";
+      b.addEventListener("click", function () { chip.click(); track("guess"); S.start(); });
+      c.appendChild(b);
+    });
+    S.side.insertBefore(c, S.side.firstChild);
+  }
+  function trialWatch() {
+    if (!T) return;
+    if (!welcomeActive()) trialStep("started");
+    if (S.w.querySelector('.ks3-missions li[data-mission="m1"].done')) trialStep("m1 done");
+  }
+
   function screensList() { return all(document, ".screen"); }
   function welcomeActive() { var s = screensList(); return !!(s[0] && s[0].classList.contains("active")); }
-  function syncOn() { H.classList.toggle("lw-on", !!S && welcomeActive() && !document.body.classList.contains("ln-notes-on")); }
+  function syncOn() { H.classList.toggle("lw-on", !!S && welcomeActive() && !document.body.classList.contains("ln-notes-on")); if (S) trialWatch(); }
 
   function missions() {
     try { var m = window.AismProgress && window.AismProgress.missions && window.AismProgress.missions(); return m && m.length ? m : null; } catch (e) { return null; }
@@ -163,7 +221,8 @@
     var go = el("button", "lw-btn go");
     go.type = "button";
     go.innerHTML = ICON_PLAY + "<span>" + (missionMode ? "Start mission 1" : "Start the lesson") + "</span>";
-    go.addEventListener("click", function () { track("start"); next.click(); window.scrollTo({ top: 0 }); });
+    function begin() { next.click(); window.scrollTo({ top: 0 }); }
+    go.addEventListener("click", function () { track("start"); begin(); });
     ctas.appendChild(go);
     var nb = el("button", "lw-btn");
     nb.type = "button";
@@ -187,7 +246,7 @@
       : "Or jump to any section below.");
     main.appendChild(hint);
 
-    S = { w: w, main: main, side: side, meta: meta, go: go, nb: nb, resume: resume, hint: hint, missionMode: missionMode, grid: false };
+    S = { w: w, main: main, side: side, meta: meta, go: go, nb: nb, resume: resume, hint: hint, missionMode: missionMode, grid: false, start: begin };
     return true;
   }
 
@@ -203,12 +262,13 @@
     if (S.resume) S.go.hidden = !S.resume.hidden;
 
     /* side: the preview diagram (lesson-notes.js), else the welcome screen's own first figure */
-    if (!S.side.firstChild) {
+    if (!S.side.querySelector(":scope > :not(.lw-guess)")) {
       var hook = w.querySelector(":scope > .ks3-hook");             // a welcome hook video (KS3) is the strongest picture
       var fig = hook || w.querySelector(":scope > figure.lnpv") || w.querySelector(":scope > figure, :scope > .dg-fig");
-      if (fig) S.side.appendChild(fig);
+      if (fig) { S.side.appendChild(fig); if (T && T.group === "guess") fig.classList.add("lw-hide"); }   // the question takes the picture's place
     }
 
+    trialSetup();
     var ms = missions();
     var rail = railItems();
 
@@ -313,6 +373,8 @@
       var mo = new MutationObserver(syncOn);
       screensList().forEach(function (s) { mo.observe(s, { attributes: true, attributeFilter: ["class"] }); });
       mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      var mp = S.w.querySelector(".ks3-missions");             // ks3-hooks.js ticks a mission here when its check is passed
+      if (mp) mo.observe(mp, { attributes: true, subtree: true, attributeFilter: ["class"] });
       if (S.resume) new MutationObserver(arrange).observe(S.resume, { attributes: true, attributeFilter: ["hidden"] });
     } catch (e) {}
     window.addEventListener("hashchange", function () { setTimeout(syncOn, 50); });

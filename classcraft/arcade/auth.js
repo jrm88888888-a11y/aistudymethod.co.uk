@@ -40,7 +40,8 @@
    registered {source}). Nothing is sent if Plausible isn't on the page.
    Nov 2026, to see where sign-ups are lost: "Signup form: shown" {source}
    (the REGISTER tab is showing), "Signup form: error" {source, error}
-   (error = server code, or "password-client" for the local password check),
+   (error = server code, or "password-client" / "username-client" for the local checks;
+   network errors also carry net = offline | blocked | dropped, see ALT below),
    "Signup form: closed" {source, step} (closed without logging in or
    confirming the recovery key; step = register | login | recover | recovery),
    "Signup: key confirmed" {source} ("Start playing" on the recovery-key screen). */
@@ -51,6 +52,24 @@
   if (Arcade.auth) return;
 
   var API = String(window.AISM_ACCOUNTS_URL || "https://aism-accounts-7aktx.bunny.run").replace(/\/+$/, "");
+  /* Second address for the same accounts script (22 Dec 2026). Some UK pupils could not reach the
+     first one in school hours; the suspicion, not proven, is that school web filters block
+     *.bunny.run. When a request fails before any answer comes back, probe() checks whether the
+     first address can be reached at all, and only if it cannot is the request sent to the second.
+     Until accounts.aistudymethod.com is added to the script in Bunny and to the DNS, the second
+     address fails too and nothing changes for the pupil. The sign-up error event carries what was
+     found: net = offline | blocked | dropped. */
+  var ALT = window.AISM_ACCOUNTS_URL ? "" : "https://accounts.aistudymethod.com";
+  var HOST_SS = "aism-accounts-host";   // sessionStorage: the second address worked, so start with it
+  try { if (ALT && sessionStorage.getItem(HOST_SS) === "alt") { var _first = API; API = ALT; ALT = _first; } } catch (e) {}
+  var lastNet = "";
+  /* Can this address be reached at all? no-cors: any answer counts, whatever it says. */
+  function probe(base) {
+    return new Promise(function (done) {
+      var t = setTimeout(function () { done(false); }, 6000);
+      fetch(base + "/", { mode: "no-cors", cache: "no-store" }).then(function () { clearTimeout(t); done(true); }, function () { clearTimeout(t); done(false); });
+    });
+  }
   var LS = "aism-auth"; // { token, userId, username }
   /* The game has its own domain, velvetworlds.com (22 Nov 2026). Its page loads this same file and sets
      window.AISM_SITE = "https://aistudymethod.com", so that links back to the site are whole addresses.
@@ -134,10 +153,19 @@
     var headers = {};
     if (opts.body) headers["content-type"] = "application/json";
     if (opts.auth && state && state.token) headers["authorization"] = "Bearer " + state.token;
-    var res;
+    var res, init = { method: opts.method || "POST", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined };
     try {
-      res = await fetch(API + path, { method: opts.method || "POST", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
-    } catch (e) { return { ok: false, status: 0, error: "network" }; }
+      res = await fetch(API + path, init);
+    } catch (e) {
+      // No answer at all. If the address itself is reachable the request may have got through, so it is
+      // never sent twice; if it is not reachable, nothing was received and the second address is safe to try.
+      lastNet = navigator.onLine === false ? "offline" : (await probe(API)) ? "dropped" : "blocked";
+      if (lastNet !== "blocked" || !ALT) return { ok: false, status: 0, error: "network" };
+      try { res = await fetch(ALT + path, init); } catch (e2) { return { ok: false, status: 0, error: "network" }; }
+      var was = API; API = ALT; ALT = was; auth.API = API;
+      try { sessionStorage.setItem(HOST_SS, "alt"); } catch (e3) {}
+      track("Accounts: second address used");
+    }
     var data = null; try { data = await res.json(); } catch (e) {}
     if (!res.ok) {
       // An authed call returning 401 means the token is invalid/expired -> drop it.
@@ -223,7 +251,7 @@
   // friendly text for server error codes
   function errText(code) {
     return ({
-      "username-invalid": "Username needs 3–20 letters, numbers or hyphens.",
+      "username-invalid": "Use 3–20 letters, numbers or hyphens, with no spaces.",
       "username-taken": "That username's taken — try another.",
       "password-too-short": "Use at least 8 characters.",
       "password-too-common": "That password is too common — pick something harder to guess.",
@@ -231,7 +259,7 @@
       "bad-credentials": "Username or password not recognised.",
       "too-many-attempts": "Too many wrong tries on this account. Wait 15 minutes, then try again.",
       "password-required": "Enter a password.",
-      "network": "Couldn't reach the server — check your connection.",
+      "network": "Couldn't reach the server. Check your connection, or try again later on another network.",
       "ref-code-invalid": "That friend code isn't right — check it, or leave it blank.",
       "ref-code-own": "That's your own code — share it with a friend instead.",
       "ref-code-used-up": "That code has already earned all its bonuses. Leave it blank to carry on.",
@@ -595,7 +623,16 @@
       reroll.addEventListener("click", function () { u.value = genUsername(); uErr.textContent = ""; });
       uWrap.appendChild(u); uWrap.appendChild(reroll);
       var uErr = el("div", "aism-err", "");
-      var uf = field("Choose a username", uWrap, "We've suggested one — tap ↻ for another, or type your own. Not your real name.");
+      var uf = field("Choose a username", uWrap, "3–20 letters, numbers or hyphens. No spaces, and not your real name.");
+      // Same rule as the server (normUsername), checked here so a pupil is told before sending, with a version that works.
+      function usernameError(v) {
+        v = v.trim().toLowerCase();
+        if (/^[a-z0-9][a-z0-9-]{1,18}[a-z0-9]$/.test(v)) return "";
+        // Two words, a dot or an @ may well be a real name or an email, so offer a made-up name, never a tidied version of it.
+        var fix = /[\s.@]/.test(v) ? genUsername() : v.replace(/_+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 20).replace(/^-+|-+$/g, "");
+        return errText("username-invalid") + (fix.length >= 3 && fix !== v ? " Try \u201c" + fix + "\u201d." : "");
+      }
+      u.addEventListener("change", function () { uErr.textContent = u.value.trim() ? usernameError(u.value) : ""; });
       uf.appendChild(uErr);
 
       var p = input("password", "at least 8 characters");
@@ -621,6 +658,7 @@
 
       var go = async function () {
         uErr.textContent = ""; pErr.textContent = ""; rErr.textContent = "";
+        var ue = usernameError(u.value); if (ue) { uErr.textContent = ue; track("Signup form: error", { source: openSource || "other", error: "username-client" }); u.focus(); return; }
         var pe = passwordError(p.value); if (pe) { pErr.textContent = pe; track("Signup form: error", { source: openSource || "other", error: "password-client" }); return; }
         var raw = rc.value.trim(), code = raw ? cleanRef(raw) : "";
         if (raw && !code) { rErr.textContent = errText("ref-code-invalid"); return; }
@@ -632,7 +670,9 @@
           markNudge(); cur = "recovery"; recoveryScreen(r.recoveryKey, false, r.referral);
           return;
         }
-        track("Signup form: error", { source: openSource || "other", error: String(r.error || "unknown") });
+        var ep = { source: openSource || "other", error: String(r.error || "unknown") };
+        if (r.error === "network") ep.net = lastNet || "unknown";
+        track("Signup form: error", ep);
         if (r.error === "username-taken" || r.error === "username-invalid") uErr.textContent = errText(r.error);
         else if (/^ref-code-/.test(r.error || "")) { rErr.textContent = errText(r.error); if (r.error === "ref-code-used-up" || r.error === "ref-code-own") clearRef(); }
         else pErr.textContent = errText(r.error);

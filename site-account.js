@@ -250,6 +250,7 @@
   /* Fresh balance from the server (see the note at the top). A failed call,
      including a 401, changes nothing: auth.js deals with expired sessions. */
   var API = String(window.AISM_ACCOUNTS_URL || "https://aism-accounts-7aktx.bunny.run").replace(/\/+$/, "");
+  try { if (!window.AISM_ACCOUNTS_URL && sessionStorage.getItem("aism-accounts-host") === "alt") API = "https://accounts.aistudymethod.com"; } catch (e) {}   // set by auth.js when only the second address could be reached
   function refresh() {
     var s = session();
     if (!s || !window.fetch || (window.Arcade && window.Arcade.auth)) return;   // auth.js is on this page and pulls by itself

@@ -35,7 +35,7 @@
     tag: "❄️ Winter treat",
     q: "Finish any Winter Lesson and win 20 bonus coins",
     sub: "Six winter mini-lessons: why snowflakes have six sides, the Little Ice Age, the Beast from the East, a snowflake with an infinite edge, a winter poem, and Vivaldi's Winter.",
-    bar: "Winter Lessons: finish one, win 20 bonus coins",
+    bar: '<span class="sz-l">Winter Lessons: </span>finish one, win 20 bonus coins',
     poster: "winter-hooks/posters/winter-science-snowflakes-m1_16x9.jpg",
     match: /^(science-ks3-|chemistry-gcse-|physics-gcse-|biology-gcse-|maths-ks3-|maths-gcse-|history-ks3-|history-gcse-|geography-ks3-|geography-gcse-|english-language-ks3-|english-literature-gcse-|music-)/
   };
@@ -85,7 +85,10 @@
     ".sz-treat button.ghost{background:transparent;color:#fff}" +
     ".sz-treat button[disabled]{opacity:.6;cursor:default}" +
     ".sz-has-treat .lp-note .lp-btns{display:none}" +     /* one sign-up offer on the screen: the treat's (it saves lesson coins too) */
-    "@media(max-width:480px){.sz-card img{width:96px}}";
+    "@media(max-width:480px){.sz-card img{width:96px}}" +
+    /* 22 Dec 2026: the plug shows on the opening screen only, not on every screen of a mission; one line on phones */
+    ".app:has(.stage>.screen.active:not(:first-of-type)) .sz-plug{display:none}" +
+    "@media(max-width:600px){.sz-plug{padding:4px 6px 4px 11px;margin:0 0 10px;font-size:.84rem;border-width:2px;border-radius:12px}.sz-plug .sz-l{display:none}}";
   document.head.appendChild(css);
 
   /* ---------- the account script, loaded the same way progress.js loads it ---------- */
@@ -215,6 +218,7 @@
     if (!top || document.querySelector(".sz-bar")) return;
     var bar = el("sz-bar", '<a href="' + href + '"><b>' + C.tag + "</b> · " + C.bar + " →</a>" +
       '<button type="button" aria-label="Dismiss">×</button>');
+    bar.classList.add("sz-plug");
     bar.setAttribute("role", "note");
     bar.querySelector("a").addEventListener("click", function () { track("Seasonal plug: click", { where: "bar", campaign: C.id }); });
     bar.querySelector("button").addEventListener("click", function () { hide(); bar.remove(); });

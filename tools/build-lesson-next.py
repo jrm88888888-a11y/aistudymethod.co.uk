@@ -195,6 +195,8 @@ def with_measured(stem, rows):
             out.append(r)
     return out
 
+# "g" (lesson -> arcade topics) is written by tools/build-lesson-games.py. This script rebuilds the
+# files from nothing, so run that one straight after it.
 # Courses whose lesson list is set here, in subject guide order: (slug, title, file stem or
 # None). IB Geography (Oct 2026): the Core and Option unit lessons serve SL and HL from one
 # file named without a board; the HL extension units are named with "hl". The older

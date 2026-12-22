@@ -615,6 +615,7 @@ body::after{
     <div id="topic-none" hidden>No topics match — try fewer letters.</div>
   </div>
   <div class="choice-grid topics" id="grid-topic" role="listbox" aria-label="Choose a topic" hidden></div>
+  <button type="button" class="change-btn" id="topic-all" style="margin-top:10px" hidden>SHOW ALL TOPICS ▸</button>
 
   <div class="step-label" id="lbl-games" style="margin-top:34px">
     <span class="px-mascot" id="cheer-mascot" aria-hidden="true"></span>
@@ -967,6 +968,16 @@ function topicsFor() {
   return out;
 }
 function nodeT() { return topicsFor().find(x => x.slug === state.topic); }
+/* &topics=a,b,c on a teacher's link (22 Dec 2026): the topic step lists only those topics while
+   that course stays selected. Outside class work a button brings the whole list back. */
+let onlyTopics = null;   /* { key: 'subject|level|board', slugs: [...] } */
+function onlyKey() { return [state.subject, state.level, state.board].join('|'); }
+function onlyOn() { return !!onlyTopics && onlyTopics.key === onlyKey(); }
+function topicsShown() {
+  const all = topicsFor();
+  if (!onlyOn()) return all;
+  return onlyTopics.slugs.map(s => all.find(t => t.slug === s)).filter(Boolean);
+}
 
 /* ── engagement layer: collapse state, haptics, beacons, loading toast ──
    (2026-08-26 pass: restores the pulled-along wizard feel lost in the
@@ -1018,7 +1029,7 @@ function syncTopicFilter(boardNode) {
   const row = $('topic-filter-row'), input = $('topic-filter');
   if (!row || !input) return;
   const open = !!boardNode && (!state.topic || stepOpen.topic);
-  const show = open && topicsFor().length > 12;
+  const show = open && topicsShown().length > 12;
   row.hidden = !show;
   if (!show) return;
   if (input.value !== topicFilter) input.value = topicFilter;
@@ -1035,6 +1046,10 @@ function applyTopicFilter() {
   const none = $('topic-none');
   if (none) none.hidden = hits > 0;
 }
+(function wireTopicAll() {
+  const b = $('topic-all');
+  if (b) b.addEventListener('click', () => { Arcade.sfx.click(); onlyTopics = null; renderAll(); });
+})();
 (function wireTopicFilter() {
   const input = $('topic-filter');
   if (!input) return;
@@ -1120,9 +1135,12 @@ function renderNow() {
 
   const b = nodeB();
   show('lbl-topic', !!b); show('grid-topic', !!b);
-  if (b) renderChoices('grid-topic', topicsFor().map(t => ({
+  if (b) renderChoices('grid-topic', topicsShown().map(t => ({
     id: t.slug, d: t.d,
   })), state.topic, pickTopic, 'topic');
+  $('lbl-topic').textContent = onlyOn() ? 'PICK ONE OF YOUR ' + topicsShown().length + ' SET TOPICS' : 'STEP 4 — SELECT TOPIC';
+  const more = $('topic-all');
+  if (more) more.hidden = !(b && onlyOn() && !ASSIGNED && (!state.topic || stepOpen.topic));
   syncTopicFilter(b);
 
   renderCabinets();
@@ -1556,6 +1574,7 @@ function syncUrl() {
   if (state.level) p.set('level', state.level);
   if (state.board) p.set('board', state.board);
   if (state.topic) p.set('topic', state.topic);
+  if (onlyOn()) p.set('topics', onlyTopics.slugs.join(','));
   const q = p.toString();
   history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
   syncBack();
@@ -1593,6 +1612,8 @@ const _restored = (function restore() {
       // board's own topics — otherwise general-pool topics silently fail to apply.
       const t = p.get('topic');
       if (t && topicsFor().some(x => x.slug === t)) state.topic = t;
+      const set = (p.get('topics') || '').split(',').filter(x => topicsFor().some(y => y.slug === x));
+      if (state.board && set.length > 1) onlyTopics = { key: onlyKey(), slugs: set };
       loadPack();
       // Velvet Revision "Verify" deep-links pass &at=top: preselect the combo
       // but keep the player at the top of the page (marquee + leaderboards),

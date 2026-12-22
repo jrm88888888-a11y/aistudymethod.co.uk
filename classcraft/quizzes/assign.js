@@ -88,32 +88,35 @@
     return null;
   }
 
-  var UNIT_GAMES = { "physics-gcse-aqa/electricity": 1, "physics-gcse-aqa/atomic-structure": 1 };
-
-  /* All three steps for a topic, each with ok = available, or why not. Games
-     count only when the arcade has this exact topic. */
+  /* All three steps for a topic, each with ok = available, or why not.
+     Games: data.g[slug] = [label, wide, arcade topic, ...] (tools/build-lesson-games.py, 22 Dec
+     2026) when the arcade files this lesson under another name or splits it into several topics;
+     otherwise the arcade must have this exact topic. wide = the arcade topic covers more than the
+     lesson: the panel names it and leaves the step unticked. */
   function stepOptions(group, data, slug) {
     var row = rowFor(data, slug);
     if (!row) return [];
     var q = "subject=" + data.s + "&level=" + data.l + "&board=" + data.b + "&topic=" + encodeURIComponent(slug);
-    // Lessons that cover a whole unit while the arcade topic with the same slug is one
-    // sub-section of it ("Electricity" lesson, arcade topic "Domestic uses and safety"):
-    // open the course shelf so the pupil picks from the unit's topics (site audit V06,
-    // stopgap until lessons are mapped to arcade topics section by section).
-    var unit = !!UNIT_GAMES[group + "/" + slug];
-    var gq = unit ? "subject=" + data.s + "&level=" + data.l + "&board=" + data.b : q + "&at=top";
+    var gm = data.a && data.g && data.g[slug], ids = gm ? gm.slice(2) : [];
+    var cq = "subject=" + data.s + "&level=" + data.l + "&board=" + data.b;
+    var gq = ids.length > 1 ? cq + "&topics=" + ids.map(encodeURIComponent).join(",")   // the arcade shows only these topics
+      : ids.length ? cq + "&topic=" + encodeURIComponent(ids[0]) + "&at=top" : q + "&at=top";
     return [
       { id: "quiz", label: "Confidence quiz", lead: "Check what you know", url: SITE + "/classcraft/evaluate/confidence-quiz-v2.html?" + q,
         ok: !!row[3], why: "No quiz for this topic yet" },
       { id: "lesson", label: "Mini-lesson", lead: "Learn it", url: lessonUrl(group, slug), ok: true, why: "" },
-      { id: "games", label: unit ? "Revision games · pick a topic from this unit" : "Revision games", lead: "Practise it", url: SITE + "/classcraft/arcade.html?" + gq,
-        ok: !!(row[2] && data.a), why: data.a ? "No games matched to this topic yet" : "No games for this course yet" }
+      // note: the teacher's panel; label and lead: the pupil's session page. added: this step did not exist before 22 Dec 2026
+      { id: "games", lead: "Practise it", url: SITE + "/classcraft/arcade.html?" + gq, wide: !!(gm && gm[1]), added: !!gm && !row[2],
+        label: ids.length > 1 ? "Revision games · pick a topic from this unit" : gm && gm[1] ? "Revision games on \u201c" + gm[0] + "\u201d" : "Revision games",
+        note: ids.length > 1 ? "Practise it: " + ids.length + " topics to choose from" : gm && gm[1] ? "Goes beyond this lesson, so tick it only if they have covered it" : "",
+        ok: !!((ids.length || row[2]) && data.a), why: data.a ? "No games matched to this topic yet" : "No games for this course yet" }
     ];
   }
   /* The available steps, optionally limited to the ids given, in fixed order. */
   function sessionSteps(group, data, slug, only) {
     return stepOptions(group, data, slug).filter(function (s) {
-      return s.ok && (!only || !only.length || only.indexOf(s.id) >= 0);
+      // a link with no &s= means "every step there was when it was shared": later additions stay out of it
+      return s.ok && (only && only.length ? only.indexOf(s.id) >= 0 : !s.added);
     });
   }
 
@@ -211,15 +214,19 @@
     s.id = "aa-style";
     s.textContent =
       ".aa-back{position:fixed;inset:0;z-index:2000;background:rgba(26,26,46,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}" +
-      ".aa-dlg{position:relative;width:100%;max-width:500px;background:#fff;color:#1a1a2e;border-radius:18px;padding:22px 20px 18px;" +
-        "box-shadow:0 18px 50px rgba(0,0,0,.28);font:16px/1.45 'DM Sans','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left}" +
-      ".aa-dlg h2{margin:0 34px 2px 0;font:700 1.3rem/1.25 'Playfair Display',Georgia,serif;color:#1a1a2e}" +
-      ".aa-sub{margin:0 0 14px;color:#5b5b70;font-size:.92rem}" +
-      ".aa-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border:none;border-radius:50%;background:#f1f0f6;color:#1a1a2e;font-size:1.3rem;line-height:1;cursor:pointer}" +
-      ".aa-h3{margin:0 0 6px;font:700 .72rem/1.3 'DM Mono',ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:#0a6b5e}" +
-      ".aa-t{margin:0 0 12px;font-weight:700}" +
-      ".aa-picks{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;padding:0;border:none}" +
-      ".aa-pick{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid #e2e0ec;border-radius:12px;cursor:pointer}" +
+      /* 22 Dec 2026: the choices scroll, the share buttons stay in view (they were below the fold at 1366x768) */
+      ".aa-dlg{position:relative;width:100%;max-width:520px;max-height:92vh;max-height:92dvh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:#fff;color:#2c2840;border:3px solid #2c2840;border-radius:20px;" +
+        "box-shadow:0 18px 50px rgba(0,0,0,.28);font:16px/1.4 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left}" +
+      ".aa-top{flex:none;padding:16px 20px 10px}" +
+      ".aa-mid{flex:1 1 auto;min-height:120px;overflow:auto;overscroll-behavior:contain;padding:2px 20px 12px}" +
+      ".aa-foot{flex:none;padding:12px 20px 14px;border-top:2px solid #ece7dc;background:#fffaf0}" +
+      "@media(max-height:560px){.aa-dlg{max-height:none;display:block;overflow:visible}}" +
+      ".aa-dlg h2{margin:0 40px 0 0;font:600 1.35rem/1.25 'Fredoka','Trebuchet MS',sans-serif;color:#2c2840}" +
+      ".aa-sub{margin:2px 0 0;color:#5b5b70;font-size:.92rem}" +
+      ".aa-x{position:absolute;top:12px;right:12px;z-index:2;width:36px;height:36px;border:none;border-radius:50%;background:#f1f0f6;color:#1a1a2e;font-size:1.3rem;line-height:1;cursor:pointer}" +
+      ".aa-h3{margin:0 0 6px;padding:0;font:600 .98rem/1.3 'Fredoka','Trebuchet MS',sans-serif;color:#0a6b5e}" +
+      ".aa-picks{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:none}" +
+      ".aa-pick{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1.5px solid #e2e0ec;border-radius:12px;cursor:pointer}" +
       ".aa-pick:hover{border-color:#0a6b5e}" +
       ".aa-pick input{width:20px;height:20px;margin:0;accent-color:#0a6b5e;flex-shrink:0;cursor:pointer}" +
       ".aa-pick b{display:block;font-weight:700;font-size:.97rem}" +
@@ -234,27 +241,28 @@
       ".aa-mis b{font-weight:700}" +
       ".aa-mis small{color:#5b5b70;font-size:.82rem;display:block}" +
       ".aa-mis .aa-min{color:#5b5b70;font-weight:600;white-space:nowrap;margin-left:auto;padding-left:8px;font-size:.82rem}" +
-      ".aa-get{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#f1f6f5;font-size:.9rem;color:#1a1a2e}" +
+      ".aa-get{margin:0 0 10px;font-size:.9rem;line-height:1.35;color:#2c2840}" +
       ".aa-get a{color:#4a3fa0;font-weight:600}" +
-      ".aa-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
-      ".aa-b{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 10px;border-radius:10px;border:1.5px solid #1a1a2e;" +
-        "background:#fff;color:#1a1a2e;font:600 .92rem/1.2 inherit;font-family:inherit;cursor:pointer;text-decoration:none}" +
+      ".aa-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.aa-row .aa-b{grid-column:span 2}.aa-row .aa-w{grid-column:span 3}" +
+      ".aa-b{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;border-radius:12px;border:2px solid #2c2840;box-shadow:0 3px 0 #2c2840;" +
+        "background:#fff;color:#2c2840;font-weight:600;font-size:.92rem;line-height:1.2;font-family:'Fredoka','Trebuchet MS',sans-serif;cursor:pointer;text-decoration:none}" +
       ".aa-b:hover{background:#f4f3fa}.aa-b:focus-visible,.aa-x:focus-visible{outline:3px solid #4a3fa0;outline-offset:2px}" +
-      ".aa-b.aa-main{background:#0a6b5e;border-color:#0a6b5e;color:#fff}.aa-b.aa-main:hover{background:#085a4f}" +
+      ".aa-b.aa-main{background:#0a6b5e;color:#fff;font-size:1rem}.aa-b.aa-main:hover{background:#085a4f}" +
       ".aa-b:disabled{opacity:.4;cursor:not-allowed}" +
-      ".aa-links{margin:14px 0 0;display:flex;flex-direction:column;gap:6px;font-size:.92rem}" +
+      ".aa-links{margin:14px 0 2px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}" +
+      ".aa-msg:empty{display:none}" +
       ".aa-links a{color:#0a6b5e;font-weight:600;text-decoration:none}.aa-links a:hover{text-decoration:underline}" +
-      ".aa-msg{min-height:1.2em;margin:8px 0 0;font-size:.9rem;font-weight:600;color:#0a6b5e;word-break:break-word}" +
+      ".aa-msg{margin:10px 0 0;font-size:.9rem;font-weight:600;color:#0a6b5e;word-break:break-word}" +
       ".aa-qr{position:fixed;inset:0;z-index:2100;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;" +
-        "font-family:'DM Sans','Nunito',system-ui,sans-serif;color:#1a1a2e;text-align:center}" +
-      ".aa-qr h2{margin:0 0 4px;font:700 clamp(1.2rem,3.4vw,2.2rem)/1.2 'Playfair Display',Georgia,serif;max-width:90vw}" +
+        "font-family:'Nunito',system-ui,sans-serif;color:#2c2840;text-align:center}" +
+      ".aa-qr h2{margin:0 0 4px;font:600 clamp(1.2rem,3.4vw,2.2rem)/1.2 'Fredoka','Trebuchet MS',sans-serif;max-width:90vw}" +
       ".aa-qr p{margin:0 0 12px;font-size:clamp(.95rem,2vw,1.3rem);color:#5b5b70}" +
       ".aa-qr .aa-code{width:min(72vh,86vw);height:min(72vh,86vw)}.aa-qr .aa-code svg{width:100%;height:100%;display:block}" +
       ".aa-qr .aa-x{top:16px;right:16px;width:44px;height:44px}" +
       ".aa-tb{background:none;border:2px solid currentColor;border-radius:14px;padding:6px 12px;font:inherit;cursor:pointer;color:inherit}" +
       ".backstrip.aa-has{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}" +
       ".backstrip .aa-tb{color:var(--soft,#5b5b70);border:2px solid var(--ink,#2c2840);background:#fff;box-shadow:0 3px 0 var(--ink,#2c2840);font-family:'Fredoka',sans-serif;font-weight:500;font-size:.95rem}" +
-      "@media(max-width:420px){.aa-row{grid-template-columns:1fr}}";
+      "@media(max-width:420px){.aa-top,.aa-mid,.aa-foot{padding-left:14px;padding-right:14px}.aa-b{font-size:.86rem}}";
     document.head.appendChild(s);
   }
 
@@ -297,10 +305,11 @@
 
     var picks = options.map(function (o) {
       var on = o.ok && (!pre || pre.indexOf(o.id) >= 0);
+      if (o.wide && !pre) on = false;                       // games that go beyond the lesson: the teacher decides
       if (preM && o.id !== "lesson" && !pre) on = false;   // one mission preselected: whole-topic steps start unticked
       var h = '<label class="aa-pick' + (o.ok ? "" : " off") + '"><input type="checkbox" value="' + o.id + '"' +
-        (on ? " checked" : "") + (o.ok ? "" : " disabled") + "><span><b>" + esc(o.label) + "</b><small>" +
-        esc(o.ok ? o.lead : o.why) + "</small></span></label>";
+        (on ? " checked" : "") + (o.ok ? "" : " disabled") + "><span><b>" + esc(o.label.split(" · ")[0]) + "</b><small>" +
+        esc(o.ok ? o.note || o.lead : o.why) + "</small></span></label>";
       if (o.id === "lesson" && missions) {
         h += '<div class="aa-mis" role="radiogroup" aria-label="How much of the mini-lesson"' + (on ? "" : " hidden") + ">" +
           '<label><input type="radio" name="aa-m" value="0"' + (preM ? "" : " checked") + "><span><b>Whole lesson</b></span>" +
@@ -314,22 +323,23 @@
       return h;
     }).join("");
 
+    var links = '<p class="aa-links">';
+    if (opts.course) links += '<a href="' + esc(opts.course.url) + '">All ' + esc(opts.course.name) + " lessons, in order →</a>";
+    links += '<a href="' + SITE + "/teachers.html?from=" + encodeURIComponent(opts.group + "/" + opts.slug) + '#contact">Teaching with this? Tell us what you need →</a></p>';
+
     var html = '<button type="button" class="aa-x" aria-label="Close">×</button>' +
-      '<h2 id="aa-h">Use this with a class</h2>' +
-      '<p class="aa-sub">Free. No student login. No AI tools needed.</p>' +
-      '<p class="aa-t">' + esc(opts.title) + "</p>" +
-      '<fieldset class="aa-picks"><legend class="aa-h3">What to set</legend>' + picks + "</fieldset>" +
-      '<p class="aa-get" aria-live="polite"></p>' +
+      '<div class="aa-top"><h2 id="aa-h">Set \u201c' + esc(opts.title) + '\u201d for a class</h2>' +
+      '<p class="aa-sub">Free. No student login. No AI tools needed.</p></div>' +
+      '<div class="aa-mid"><fieldset class="aa-picks"><legend class="aa-h3">What to set</legend>' + picks + "</fieldset>" + links + "</div>" +
+      '<div class="aa-foot"><p class="aa-get" aria-live="polite"></p>' +
       '<div class="aa-row">' +
-        '<button type="button" class="aa-b aa-main" data-r="copy">📋 Copy link</button>' +
-        '<button type="button" class="aa-b" data-r="copytext">📝 Copy with instructions</button>' +
+        '<button type="button" class="aa-b aa-w aa-main" data-r="copy">📋 Copy link</button>' +
+        '<button type="button" class="aa-b aa-w" data-r="copytext">📝 Copy with instructions</button>' +
         '<button type="button" class="aa-b" data-r="teams">Microsoft Teams</button>' +
         '<button type="button" class="aa-b" data-r="classroom">Google Classroom</button>' +
-        '<button type="button" class="aa-b" data-r="qr" style="grid-column:1/-1">▦ QR code</button>' +
+        '<button type="button" class="aa-b" data-r="qr">▦ QR code</button>' +
       "</div>" +
-      '<p class="aa-msg" role="status" aria-live="polite"></p><p class="aa-links">';
-    if (opts.course) html += '<a href="' + esc(opts.course.url) + '">All ' + esc(opts.course.name) + " lessons, in order →</a>";
-    html += '<a href="' + SITE + "/teachers.html?from=" + encodeURIComponent(opts.group + "/" + opts.slug) + '#contact">Teaching with this? Tell us what you need →</a></p>';
+      '<p class="aa-msg" role="status" aria-live="polite"></p></div>';
 
     var back = document.createElement("div");
     back.className = "aa-back";
@@ -357,7 +367,8 @@
         return { kind: o.id, ids: ids, url: o.url + (mis ? "#m" + mis.n : ""), mission: mis };
       }
       var all = options.filter(function (x) { return x.ok; }).map(function (x) { return x.id; });
-      var subset = ids.length < all.length ? ids : null;   // full set: no &s=, shorter link
+      var added = options.some(function (x) { return x.added && ids.indexOf(x.id) >= 0; });
+      var subset = added || ids.length < all.length ? ids : null;   // full set: no &s=, shorter link
       return { kind: "session", ids: ids, url: sessionUrl(opts.group, opts.slug, subset) + (mis ? "&m=" + mis.n : ""), mission: mis };
     }
     function refresh() {
@@ -371,7 +382,8 @@
       if (sel.kind === "session") {
         // one mission chosen: the quiz and the games still cover the whole topic, so say so
         var names = sel.ids.map(function (id) {
-          var nm = options.filter(function (x) { return x.id === id; })[0].label.toLowerCase();
+          var nm = options.filter(function (x) { return x.id === id; })[0].label.split(" · ")[0];
+          nm = nm.charAt(0).toLowerCase() + nm.slice(1);
           return sel.mission && id !== "lesson" ? nm + " (whole topic)" : nm;
         });
         get.innerHTML = "Students get one page with " + sel.ids.length + " steps: " + esc(names.join(", then ")) + part +

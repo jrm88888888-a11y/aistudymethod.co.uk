@@ -312,7 +312,7 @@
     s.defer = true;
     document.head.appendChild(s);
     var a = document.createElement("script");          // teacher "assign this" button
-    a.src = base + "assign.js?v=20261217";
+    a.src = base + "assign.js?v=20261222";
     a.defer = true;
     document.head.appendChild(a);
     var p = document.createElement("script");          // lesson progress, coins and ticks
@@ -328,11 +328,11 @@
     vp.defer = true;
     document.head.appendChild(vp);
     var z = document.createElement("script");          // seasonal plug (seasonal.js switches itself off)
-    z.src = base + "seasonal.js?v=20261130";
+    z.src = base + "seasonal.js?v=20261222";
     z.defer = true;
     document.head.appendChild(z);
     var lw = document.createElement("script");         // welcome screen as a landing page: hero, Start + notes buttons, mission grid (lesson-welcome.js, 6 Dec 2026)
-    lw.src = base + "lesson-welcome.js?v=20261209";
+    lw.src = base + "lesson-welcome.js?v=20261222";
     lw.defer = true;
     // lesson-fonts.css keeps the welcome screen invisible until html.lw-ready (no old-layout flash, 9 Dec 2026).
     // Teacher assign sessions never get the landing page, so show them the screen straight away; same if the script fails.
