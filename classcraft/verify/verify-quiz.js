@@ -26,7 +26,6 @@
   var NUMERIC=/^[-+−]?\s*[\d.,]+(\s*[×x]\s*10\s*[⁰-⁹⁻\-\d^−]*)?\s*[a-zA-Zµ°%\/²³⁻¹\s]*$/;
   function shuffleOptions(q){
     if(!Array.isArray(q.options)||q.options.length<2||typeof q.answer!=='number') return;
-    if(q.options.every(function(o){return NUMERIC.test(String(o).trim());})) return;
     var idx=q.options.map(function(_,i){return i;});
     for(var k=idx.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var t=idx[k]; idx[k]=idx[j]; idx[j]=t; }
     q.options=idx.map(function(i){return q.options[i];});
@@ -105,7 +104,7 @@
       '<div style="padding:26px 0 2px"><div class="pnum">Question '+(i+1)+' of '+n+'</div>'
       +'<div class="pbar"><span style="width:'+Math.round(i/n*100)+'%"></span></div></div>'
       +'<div class="card">'
-        +'<div class="qmeta"><span class="qtype">Multiple choice</span><span>'+esc(q.lo||'')+'</span>'+(q.hl?'<span class="qhl">HL</span>':'')+'</div>'
+        +'<div class="qmeta"><span class="qtype">Multiple choice</span><span>'+esc(q.lo?loTitle(q.lo):'')+'</span>'+(q.hl?'<span class="qhl">HL</span>':'')+'</div>'
         +'<div class="qtext">'+fmt(q.q)+'</div>'+figHtml(q)+opts
         +'<div aria-live="polite">'+fb+'</div>'
       +'</div>'
@@ -144,7 +143,7 @@
       +'<div class="calib">'+verdict+cmp+'</div></div>';
     if(order.length){
       html+='<div class="sectlbl">Ideas to go back to</div><div class="card"><ul class="miss">';
-      order.forEach(function(id){ html+='<li><span class="lo-id">'+esc(id)+'</span> '+fmt(loTitle(id))+(miss[id]>1?' <span class="tag no">×'+miss[id]+'</span>':'')+'</li>'; });
+      order.forEach(function(id){ html+='<li>'+(loTitle(id)===id?'':'<span class="lo-id">'+esc(id)+'</span> ')+fmt(loTitle(id))+(miss[id]>1?' <span class="tag no">×'+miss[id]+'</span>':'')+'</li>'; });
       html+='</ul>'+(quiz.learnHref?'<div class="actions" style="margin-top:14px"><a class="btn ghost sm" href="'+esc(quiz.learnHref)+'">Back to the Learn mini-lesson →</a></div>':'')+'</div>';
     }
     // next steps

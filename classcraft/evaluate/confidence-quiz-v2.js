@@ -41,11 +41,10 @@
 
   // Shuffle each MCQ's options once per load so the key has no fixed position
   // (authored files were written key-first). answer and optionWhy move with the
-  // options. Purely numeric option sets keep their written (ascending) order.
+  // options. Number-only option sets are shuffled too: a fixed order gave the answer away.
   var NUMERIC=/^[-+−]?\s*[\d.,]+(\s*[×x]\s*10\s*[⁰-⁹⁻\-\d]*)?\s*[a-zA-Zµ°%\/²³⁻¹\s]*$/;
   function shuffleOptions(q){
     if(q.type==='numeric' || !Array.isArray(q.options) || q.options.length<2 || typeof q.answer!=='number') return;
-    if(q.options.every(function(o){return NUMERIC.test(String(o).trim());})) return;
     var idx=q.options.map(function(_,i){return i;});
     for(var k=idx.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var t=idx[k]; idx[k]=idx[j]; idx[j]=t; }
     q.options=idx.map(function(i){return q.options[i];});
