@@ -471,6 +471,8 @@ def write_slides_page(k, d, r, name):
     """teach/slides/<lesson stem>.html: one download per mission deck, for one lesson."""
     stem = lesson_stem(k, r)
     info = SLIDES[stem]
+    if info['dir'].startswith('dp-'):   # owner's choice, Dec 2026: new pages say DP, not IB
+        name = re.sub(r'\bIB (Diploma )?', 'DP ', name)
     up = info.get('unit_plan')
     topic = r[1]
     ms = info['missions']
@@ -483,7 +485,8 @@ def write_slides_page(k, d, r, name):
         if pre and topic.startswith(pre + ' ') or (pre and topic.startswith(pre + ':')):
             topic = topic[len(pre):].lstrip(' :'); break
     code = ((SPECS.get(k) or {}).get('specCode') or '').split(' (')[0]
-    doc_word = 'syllabus' if 'cambridge' in k else 'specification'
+    if 'chemistry' in k and 'eduqas' in k: code = code.replace('A410QS', 'A410')
+    doc_word = 'syllabus' if 'cambridge' in k else 'subject guide' if info['dir'].startswith('dp-') else 'specification'
     spec_name = f'{name}{" (" + code + ")" if code else ""} {doc_word}'
     lead = f'{name} {short_ref} {topic}'.replace('  ', ' ')
     sname = name.replace('International GCSE', 'IGCSE').replace('Eduqas/WJEC', 'Eduqas')   # titles only
@@ -514,7 +517,7 @@ def write_slides_page(k, d, r, name):
                      f'<div class="tc-act"><a class="tc-btn tc-pri" href="{e(up_url)}" data-dl="{e(stem)}/unit-plan" download>Download unit plan</a>'
                      f'<span class="cs-size">Word · {max(1, round(up["bytes"] / 1000))} KB</span></div></div>')
     covers = (f'Covers {e(ref)} ({e(topic)}) of the {e(spec_name)}' if ref else f'Covers the {e(topic)} topic of the {e(spec_name)}')
-    url = lambda m: f'{SLIDES_CDN}/{info["dir"]}/{stem}/mission{m["n"]}.pptx'
+    url = lambda m: f'{SLIDES_CDN}/{info["dir"]}/{stem}/{m.get("file") or "mission%d.pptx" % m["n"]}'
     items = ''
     for m in ms:
         obj = ''.join(f'<li>{e(o)}</li>' for o in m.get('obj', []))
@@ -537,7 +540,7 @@ def write_slides_page(k, d, r, name):
               {'@type': 'ListItem', 'position': i + 1, 'item': {
                   '@type': 'LearningResource', 'name': f'{name} {topic}, Mission {m["n"]}: {m["q"]}', 'url': url(m),
                   'learningResourceType': 'Presentation', 'encodingFormat': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                  'timeRequired': 'PT60M', 'educationalLevel': LEVEL_SHORT[d['l']], 'isAccessibleForFree': True,
+                  'timeRequired': 'PT60M', 'educationalLevel': 'Diploma Programme' if info['dir'].startswith('dp-') else LEVEL_SHORT[d['l']], 'isAccessibleForFree': True,
                   'teaches': m.get('obj', []),
                   **({'educationalAlignment': {'@type': 'AlignmentObject', 'alignmentType': 'teaches',
                                                'educationalFramework': spec_name, 'targetName': m['spec']}} if m.get('spec') else {})}}
