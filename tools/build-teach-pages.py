@@ -479,6 +479,9 @@ def write_slides_page(k, d, r, name):
     n = len(ms)
     lesson = f'/classcraft/adventures/{stem}-mini-lesson.html'
     canon = f'{SITE}/teach/slides/{stem}.html'
+    if '-biology' in info['dir']:   # A-level and DP lesson names repeat the course ("AQA A-level Biology 3.2 Cells")
+        topic = re.sub(r'^(?:AQA|OCR|Edexcel|Eduqas|CCEA|IB)(?: A-level)? Bio(?:logy)?(?: [SH]L)?\s*:?\s*', '', topic)
+        topic = topic[:1].upper() + topic[1:]
     ref = info.get('ref', '')                         # "Topic 4.1", "Section 3", "P1", "" (CCEA)
     short_ref = ref.replace('Topic ', '') if d['b'] == 'aqa' else ref   # AQA topics read as "4.1"
     for pre in (ref, short_ref):                      # advanced topics already start with the ref ("A.1 Kinematics", "Unit 9: Electric Potential")
