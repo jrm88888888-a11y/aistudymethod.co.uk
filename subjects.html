@@ -769,6 +769,8 @@ tr.vr-row-hint td .vr-cell { border-color: var(--accent); box-shadow: 0 0 0 2px 
   var elZoneC = document.getElementById('vrZoneC');
   var LEARN = {}; /* set of existing mini-lesson filenames, from learn-manifest.json */
   var EVAL = {};  /* set of existing confidence-quiz filenames, from evaluate-manifest.json */
+  var VERIFYO = {}; /* topics whose Verify page offers a choice, from verify-options-manifest.json: {course: {topic: "ae"}}, a = arcade, e = exam questions */
+  function verifyOpts(s, lv, b, slug) { return ((VERIFYO[s + '-' + lv + '-' + b] || {})[slug]) || ''; }
   var VERIFYQ = {}; /* set of Verify-quiz filenames, from verify-manifest.json; topics without one verify in the arcade */
   /* MFL grammar-spine courses: the Learn stage is one shared grammar-spine index
      (10 grammar mini-lessons) rather than a per-theme lesson, so every theme's
@@ -814,7 +816,7 @@ tr.vr-row-hint td .vr-cell { border-color: var(--accent); box-shadow: 0 0 0 2px 
     switch (word) {
       case 'Evaluate':  return 'classcraft/evaluate/confidence-quiz-v2.html?' + q;
       case 'Learn':     return SPINE[keyOf(s, lv, b)] || ('classcraft/adventures/' + learnFile(e, slug));
-      case 'Verify':    return VERIFYQ[s + '-' + lv + '-' + b + '-' + slug + '.json'] ? ('classcraft/verify/verify-quiz.html?' + q) : ('classcraft/arcade.html?' + q + '&at=top');
+      case 'Verify':    return VERIFYQ[s + '-' + lv + '-' + b + '-' + slug + '.json'] || verifyOpts(s, lv, b, slug) ? ('classcraft/verify/verify-quiz.html?' + q) : ('classcraft/arcade.html?' + q + '&at=top');
       case 'Explore':   return 'classcraft/explore-launcher.html?' + q;
       case 'Transform': return 'classcraft/transform-launcher.html?' + q;
       default:          return '#';
@@ -1012,6 +1014,11 @@ tr.vr-row-hint td .vr-cell { border-color: var(--accent); box-shadow: 0 0 0 2px 
       // quiz/arcade (harmlessly ignored by stages not yet subtopic-aware, so a
       // subtopic session resolves to its parent topic's content until per-subtopic
       // content is authored). Learn stays keyed on the parent-slug lesson file.
+      function verifyLabel(e, slug) {
+        var quiz = !!VERIFYQ[e.subject + '-' + e.level + '-' + e.board + '-' + slug + '.json'];
+        var n = verifyOpts(e.subject, e.level, e.board, slug).length + (quiz ? 1 : 0);
+        return n > 1 ? n + ' options' : quiz ? 'Quiz' : verifyOpts(e.subject, e.level, e.board, slug) === 'e' ? 'Exam Qs' : 'Games';
+      }
       function velvetRow(slug, label, sub) {
         var out = '<div class="vr-velvet">';
         STAGES.forEach(function (st) {
@@ -1032,7 +1039,7 @@ tr.vr-row-hint td .vr-cell { border-color: var(--accent); box-shadow: 0 0 0 2px 
               '<span class="vr-letter" aria-hidden="true">' + st.L + '</span><span class="vr-word">' + esc(st.word) + '</span>' +
               '<span class="vr-tip" role="tooltip">Verify quiz coming soon!</span></span>';
           } else {
-            var sub2 = st.word === 'Learn' ? '<span class="vr-sub">Mini-lesson</span>' : st.word === 'Evaluate' ? '<span class="vr-sub">Quiz</span>' : st.word === 'Verify' ? '<span class="vr-sub">' + (VERIFYQ[e.subject + '-' + e.level + '-' + e.board + '-' + slug + '.json'] ? 'Quiz' : 'Games') + '</span>' : '';
+            var sub2 = st.word === 'Learn' ? '<span class="vr-sub">Mini-lesson</span>' : st.word === 'Evaluate' ? '<span class="vr-sub">Quiz</span>' : st.word === 'Verify' ? '<span class="vr-sub">' + verifyLabel(e, slug) + '</span>' : '';
             out += '<a class="vr-stage' + (st.word === 'Learn' ? ' vr-learn' : '') + '" href="' + esc(urlFor(st.word, e, slug, sub)) +
               '" style="--c:' + st.color + '" aria-label="' + esc(st.word + (st.word === 'Learn' ? ' (mini-lesson)' : '') + ' — ' + label) + '">' +
               '<span class="vr-letter" aria-hidden="true">' + st.L + '</span><span class="vr-word">' + esc(st.word) + '</span>' + sub2 + '</a>';
@@ -1132,11 +1139,13 @@ tr.vr-row-hint td .vr-cell { border-color: var(--accent); box-shadow: 0 0 0 2px 
     fetch('classcraft/specs-manifest.json').then(function (r) { return r.json(); }),
     fetch('classcraft/learn-manifest.json').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('classcraft/evaluate-manifest.json').then(function (r) { return r.json(); }).catch(function () { return []; }),
-    fetch('classcraft/verify-manifest.json').then(function (r) { return r.json(); }).catch(function () { return []; })
+    fetch('classcraft/verify-manifest.json').then(function (r) { return r.json(); }).catch(function () { return []; }),
+    fetch('classcraft/verify-options-manifest.json').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (res) {
     (res[1] || []).forEach(function (f) { LEARN[f] = 1; });
     (res[2] || []).forEach(function (f) { EVAL[f] = 1; });
     (res[3] || []).forEach(function (f) { VERIFYQ[f] = 1; });
+    VERIFYO = res[4] || {};
     boot(res[0]);
   }).catch(function () {
     elZoneC.innerHTML = '<div class="vr-placeholder">Could not load the course list. Please refresh.</div>';
