@@ -261,7 +261,7 @@ function (s) {
   s.bg('pools8', shore('day', 262)); s.add(L.boat(966, 366, .8, { f: P.blue }));
   s.add(tank(668, 280, 184, 76, 26) + [['M706,300C700,240 676,214 640,222'], ['M622,206C660,150 850,150 872,236S890,316 916,322']].map(function (q) { return K.path(q[0], { w: 20 }) + K.path(q[0], { w: 11, s: P.green }); }).join('') + K.rect(592, 200, 50, 62, { f: P.accent, pr: 1, r: 5 }) + K.circ(617, 232, 13, { f: P.metal, w: 4 }) + K.path('M592,214L572,200L566,180', { w: 9 }));
   s.add(pool(640, 502, 214, 58) + pool(360, 462, 80, 24) + pool(900, 480, 70, 22) + pool(640, 656, 170, 34) + weed(470, 490, .8) + weed(800, 496, .9) + weed(372, 452, .6));
-  var crew = s.actor('Extra1', { x: 528, y: 264, sc: .72, pose: 'rest', look: { h: 'adult', skin: 4, hair: 'short', hc: '#1d1512', top: 'overalls', tc: '#2c86b8', shirt: '#f4ead2', boots: '#3a2c22', hat: 'beanie', hatc: '#dc4a2b' }, goggles: true, gloves: true, layer: 'mid' }); 
+  var crew = s.actor('Extra1', { x: 528, y: 264, sc: .72, pose: 'rest', look: { h: 'adult', skin: 1, hair: 'short', hc: '#3a2418', top: 'overalls', tc: '#2c86b8', shirt: '#f4ead2', boots: '#3a2c22', hat: 'beanie', hatc: '#dc4a2b' }, goggles: true, gloves: true, layer: 'mid' }); 
   crew.at(566, 180, 'f', 1);
   var refl = s.add('<clipPath id="rf8"><ellipse cx="520" cy="505" rx="78" ry="44"/></clipPath><g clip-path="url(#rf8)" opacity=".5">' + K.g(K.parrotSVG(), { x: 500, y: 470, sc: [.8, -.62] }) + '</g>');
   var st = s.add(star(46)), c = s.add(crab()), sn = s.add(snail()); st.set({ x: 690, y: 502, rot: -8 }); scuttle(s, c, 598, 528, 10); c.set({ sc: .68 }); sn.set({ x: 790, y: 516 });

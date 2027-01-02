@@ -80,7 +80,7 @@ function otisTop(h, o) {
   o = o || {}; h = h || [[-14, 44], [14, 44]]; var c = '#f5b22e', s = '';
   s += K.ell(-13, -20, 9, 15, { f: P.accent, w: 4 }) + K.ell(14, -8, 9, 15, { f: P.accent, w: 4 });
   s += K.ell(0, 0, 36, 21, { f: c }) + K.shade('M6,-20C26,-19 36,-9 36,0C36,10 24,20 8,21C18,8 18,-8 6,-20Z', 1);
-  [[-27, 3, h[0], -1], [27, 3, h[1], 1]].forEach(function (q) { var mx = (q[0] + q[2][0]) / 2 + q[3] * 9, my = (q[1] + q[2][1]) / 2; s += K.limb([[q[0], q[1]], [mx, my], q[2]], 14, c)[0] + K.circ(q[2][0], q[2][1], 9, { f: K.SKIN[4], w: 4 }); });
+  [[-27, 3, h[0], -1], [27, 3, h[1], 1]].forEach(function (q) { var mx = (q[0] + q[2][0]) / 2 + q[3] * 9, my = (q[1] + q[2][1]) / 2; s += K.limb([[q[0], q[1]], [mx, my], q[2]], 14, c)[0] + K.circ(q[2][0], q[2][1], 9, { f: K.SKIN[0], w: 4 }); });
   return s + '<g class="hat">' + K.circ(0, 4, 27, { f: P.accent }) + K.circ(0, 4, 18, { s: P.paper, w: 6 }) + K.circ(0, 4, 10, { f: P.paper, w: 4 }) + '</g>';
 }
 /* Mr Gale from above, arms full. Faces +y */
@@ -361,7 +361,7 @@ function (s) {
 function (s) {
   s.bg('gatenight', gateField('night')); 
   var G = s.add(''), TH = 0, o = s.actor('Otis', { x: 840, y: 590, dir: -1, mood: 'happy' }), g = s.actor('Mr Gale', { x: 880, y: 700, sc: .86, dir: 1, mood: 'proud', pose: 'rest' }), sh = s.add('', 'fx');
-  o.hold(K.line(0, 0, 19, 0, { w: 15 }) + K.line(2, 0, 19, 0, { w: 7, s: K.SKIN[4] }), { rot: 180 });
+  o.hold(K.line(0, 0, 19, 0, { w: 15 }) + K.line(2, 0, 19, 0, { w: 7, s: K.SKIN[0] }), { rot: 180 });
   var H;
   function draw(th) { TH = th; H = gateP(354, 190, 430, 420, th); var z = signPatch(th); G.html(H.svg + z + brass(H.hx, H.hy, .95 * H.k)); o.sc = 1.3 * H.k; o.x = H.hx + 96 * H.k; o.y = 262 + 328 * H.k; var s0 = o.shoulder('f'), lx = (H.hx + 26 * H.k - o.x) / (o.sc * o.dir), ly = (H.hy - o.y) / o.sc; o.hand.f = [(lx - s0[0]) / o.R, (ly - s0[1]) / o.R]; o.goal.f = o.hand.f.slice(); o.pname = 'finger'; }
   /* the sign stays by the hinges and turns with the gate */

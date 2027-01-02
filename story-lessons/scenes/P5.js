@@ -326,15 +326,15 @@ function (s) {
 
 /* ---------- people who are not in the cast ---------- */
 var EX = [
-  { stubble: false, h: 'adult', skin: 2, hair: 'mop', hc: '#3a2418', top: 'jumper', tc: '#7d5aa0', legs: '#2b3350', boots: '#2b1d1a', voice: 1 },
-  { stubble: false, h: 'adult', skin: 4, hair: 'bun', hc: '#1d1512', top: 'cardigan', tc: '#e2452f', legs: '#3b2a5e', boots: '#2b1d1a', voice: 1.1 },
+  { stubble: false, h: 'adult', skin: 3, hair: 'mop', hc: '#1d1512', top: 'jumper', tc: '#7d5aa0', legs: '#2b3350', boots: '#2b1d1a', voice: 1 },
+  { stubble: false, h: 'adult', skin: 1, hair: 'bun', hc: '#a9522a', top: 'cardigan', tc: '#e2452f', legs: '#3b2a5e', boots: '#2b1d1a', voice: 1.1 },
   { stubble: false, h: 'adult', skin: 0, hair: 'pony', hc: '#d9a23c', top: 'jumper', tc: '#3a9a72', legs: '#2b3350', boots: '#2b1d1a', voice: 1.1 }];
 var QU = [
-  { stubble: false, h: 'adult', skin: 5, hair: 'grey', hc: '#d8d2c8', top: 'coat', tc: '#7d5aa0', legs: '#2b3350', boots: '#2b1d1a' },
+  { stubble: false, h: 'adult', skin: 0, hair: 'grey', hc: '#d8d2c8', top: 'coat', tc: '#7d5aa0', legs: '#2b3350', boots: '#2b1d1a' },
   { stubble: false, h: 'kid', skin: 1, hair: 'puffs', hc: '#7a3f24', top: 'raincoat', tc: '#3a8fc4', legs: '#8a3a5a', boots: '#f5b22e' },
-  { stubble: false, h: 'adult', skin: 2, hair: 'bob', hc: '#2a1a16', top: 'anorak', tc: '#3a9a72', legs: '#3b2a5e', boots: '#4a2f2a' },
+  { stubble: false, h: 'adult', skin: 1, hair: 'bob', hc: '#5a3820', top: 'anorak', tc: '#3a9a72', legs: '#3b2a5e', boots: '#4a2f2a' },
   { stubble: false, h: 'adult', skin: 0, hair: 'short', hc: '#a9522a', top: 'jumper', tc: '#e2452f', legs: '#2b3350', boots: '#2b1d1a', hat: 'beanie', hatc: '#3a8fc4' },
-  { stubble: false, h: 'kid', skin: 4, hair: 'short', hc: '#1d1512', top: 'anorak', tc: '#f0979a', legs: '#2b3350', boots: '#3a9a72' }];
+  { stubble: false, h: 'kid', skin: 3, hair: 'curls', hc: '#2a1a16', top: 'anorak', tc: '#f0979a', legs: '#2b3350', boots: '#3a9a72' }];
 
 /* ---------- chapter 1 pieces ---------- */
 /* a solid block: front face w x h, standing on 0,0, with a top and a side */
@@ -353,7 +353,7 @@ function log(w, h) { var e = h * .17; return K.path('M' + (-w / 2 + e) + ',' + -
 function bolt() { return K.rect(-30, -4, 60, 8, { f: '#eef2f6', w: 3 }) + K.rect(-36, -9, 11, 18, { f: '#cdd4de', w: 3, r: 2 }) + K.path('M8,-4l0,8M14,-4l0,8M20,-4l0,8M26,-4l0,8', { w: 2 }); }
 function bigScale(x, y, name, read, sc) { return K.g(K.rect(-134, -52, 268, 52, { f: P.metal, pr: 1, r: 7 }) + K.text(name, name.length > 8 ? -60 : -66, -17, { size: 27 }) + K.rect(20, -44, 106, 36, { f: P.ink, w: 0, r: 4 }) + K.text(read, 73, -16, { size: 28, f: P.hi, font: 'num' }) + K.rect(-20, -62, 40, 12, { f: P.metal2, w: 4 }) + K.rect(-136, -74, 272, 14, { f: P.metal, w: 5, r: 5 }), { x: x, y: y, sc: sc || 1 }); }
 function card(x, y, w, ls, big, lh) { lh = lh || 38; return K.rect(x, y, w, ls.length * lh + 14, { f: P.white, pr: 1, r: 4 }) + K.circ(x + w / 2, y + 1, 6, { f: P.accent, w: 3 }) + ls.map(function (l, i) { return K.text(l, x + w / 2, y + lh * (i + 1) - 3, { size: i === big ? 29 : 27, weight: i === 0 || i === big ? 800 : 700 }); }).join(''); }
-function train() { function car(x, c) { return K.g(K.rect(-30, -34, 60, 22, { f: c, w: 4 }) + K.path('M-26,-34l0,-22M26,-34l0,-22M-32,-58l64,0', { w: 4 }) + K.circ(0, -42, 9, { f: K.SKIN[Math.abs(x) % 6], w: 3 }) + K.circ(-18, -9, 9, { f: P.ink, w: 0 }) + K.circ(18, -9, 9, { f: P.ink, w: 0 }), { x: x, y: 0 }); } return K.g(K.rect(-38, -40, 58, 28, { f: P.accent, w: 4 }) + K.rect(0, -66, 30, 54, { f: P.accent, w: 4 }) + K.rect(6, -60, 18, 18, { f: P.hi, w: 3 }) + K.path('M-28,-40l-3,-22l16,0l-3,22z', { f: P.ink, w: 3 }) + K.circ(-24, -10, 10, { f: P.ink, w: 0 }) + K.circ(12, -10, 10, { f: P.ink, w: 0 }), {}) + car(78, P.accent2) + car(150, P.blue) + car(222, P.green) + K.path('M30,-18l18,0M108,-18l12,0M180,-18l12,0', { w: 5 }); }
+function train() { function car(x, c) { return K.g(K.rect(-30, -34, 60, 22, { f: c, w: 4 }) + K.path('M-26,-34l0,-22M26,-34l0,-22M-32,-58l64,0', { w: 4 }) + K.circ(0, -42, 9, { f: K.SKIN[K.folk(159 + Math.round((x - 78) / 72))[0]], w: 3 }) + K.circ(-18, -9, 9, { f: P.ink, w: 0 }) + K.circ(18, -9, 9, { f: P.ink, w: 0 }), { x: x, y: 0 }); } return K.g(K.rect(-38, -40, 58, 28, { f: P.accent, w: 4 }) + K.rect(0, -66, 30, 54, { f: P.accent, w: 4 }) + K.rect(6, -60, 18, 18, { f: P.hi, w: 3 }) + K.path('M-28,-40l-3,-22l16,0l-3,22z', { f: P.ink, w: 3 }) + K.circ(-24, -10, 10, { f: P.ink, w: 0 }) + K.circ(12, -10, 10, { f: P.ink, w: 0 }), {}) + car(78, P.accent2) + car(150, P.blue) + car(222, P.green) + K.path('M30,-18l18,0M108,-18l12,0M180,-18l12,0', { w: 5 }); }
 function hut(x, y) { return K.g(K.rect(-88, -236, 176, 236, { f: '#b0574f', pr: 1 }) + [-60, -30, 0, 30, 60].map(function (v) { return K.line(v, -234, v, -2, { w: 2.5, o: .3 }); }).join('') + K.shadeR(50, -232, 36, 230, 2) + K.path('M-112,-226L0,-300L112,-226L102,-210L0,-276L-102,-210Z', { f: P.blue, pr: 1 }) + K.rect(-82, -206, 164, 36, { f: P.ink, r: 3 }) + K.text('WORKSHOP', 0, -179, { size: 25, font: 'sign', f: P.hi, cls: 'deco' }) + K.door(-44, -148, 88, 148, { f: '#2f7f86' }) + K.circ(66, -126, 11, { f: P.hi, w: 4 }), { x: x, y: y }); }
 function platform(x, y, w) { return K.path('M' + (x + 26) + ',' + (y - 22) + 'L' + (x + w - 26) + ',' + (y - 22) + 'L' + (x + w) + ',' + y + 'L' + x + ',' + y + 'Z', { f: '#d79a5b', pr: 1 }) + [1, 2, 3, 4, 5, 6].map(function (i) { return K.line(x + 26 + (w - 52) * i / 7, y - 22, x + w * i / 7, y, { w: 3, o: .5 }); }).join('') + K.rect(x, y, w, 26, { f: P.wood, pr: 1 }) + [1, 2, 3, 4, 5, 6].map(function (i) { return K.line(x + w * i / 7, y, x + w * i / 7, y + 26, { w: 3, o: .5 }); }).join(''); }
 /* floats under the stage: two pine beams and two blocks of wrapped foam. top at y, each 46 deep */

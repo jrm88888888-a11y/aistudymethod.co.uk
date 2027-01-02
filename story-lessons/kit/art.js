@@ -155,25 +155,27 @@ K.atom = function (el, x, y, r, o) { o = o || {}; var a = K.ATOM[el] || [o.f || 
 /* a live box of particles. Returns {svg, start(stage)}: call box = s.particles({...}) from a scene instead. */
 
 /* ================= cast ================= */
+/* crowds: person n of one long list. Gives [skin, hair colour]. In each 50: 42, 4, 2, 1 and 1, the shares in the UK census */
+K.folk = function (n) { var m = n % 50, c = Math.floor(n / 50), a = [4, 16, 29, 41].indexOf(m); if (a >= 0) return [[2, 3, 1, 2][(a + c) % 4], '#1d1512']; if (m === 10 || m === 35) return [m === 10 ? 4 : 5, '#141010']; if (m === 22) return [3, '#2a1a16']; if (m === 47) return [2, '#2a1a16']; return [n * 7 % 5 < 3 ? 0 : 1, ['#5a3820', '#a9522a', '#8a5a2a', '#d8d2c8', '#d9a23c', '#3a2418', '#7a3f24'][n * 5 % 7]]; };
 /* looks used by K.person. Colours are fixed per person so that a character is the same in every story. */
 K.CAST = {
-  'Wren': { h: 'kid', skin: 3, hair: 'puffs', hc: '#2a1a16', top: 'raincoat', tc: '#f0b93a', legs: '#2f5f73', boots: '#dc4a2b', voice: 1.5 },
+  'Wren': { h: 'kid', skin: 2, hair: 'pony', hc: '#1d1512', top: 'raincoat', tc: '#f0b93a', legs: '#2f5f73', boots: '#dc4a2b', voice: 1.5 },
   'Mr Tarn': { h: 'adult', skin: 1, hair: 'grey', hc: '#e9e4d6', beard: '#e9e4d6', top: 'apron', tc: '#27546b', ac: '#c9a15c', legs: '#3c4247', boots: '#3a2c22', hat: 'flatcap', hatc: '#5a4a3a', voice: .62 },
-  'Inspector Vane': { h: 'adult', skin: 4, hair: 'bun', hc: '#1d1512', top: 'coat', tc: '#6b6f74', legs: '#2b2f33', boots: '#1d1d1d', hat: 'peaked', hatc: '#2f4858', voice: .9 },
-  'Gran': { h: 'adult', skin: 3, hair: 'curls', hc: '#d8d2c8', top: 'cardigan', tc: '#a8456a', legs: '#4a3f55', boots: '#4a2f2a', glasses: true, voice: 1.05 },
+  'Inspector Vane': { h: 'adult', skin: 0, hair: 'bun', hc: '#5a3820', top: 'coat', tc: '#6b6f74', legs: '#2b2f33', boots: '#1d1d1d', hat: 'peaked', hatc: '#2f4858', voice: .9 },
+  'Gran': { h: 'adult', skin: 2, hair: 'bun', hc: '#d8d2c8', top: 'cardigan', tc: '#a8456a', legs: '#4a3f55', boots: '#4a2f2a', glasses: true, voice: 1.05 },
   'Mrs Hale': { h: 'adult', skin: 0, hair: 'bob', hc: '#8d8f93', top: 'coat', tc: '#2f6a62', legs: '#3a3a42', boots: '#3a2420', voice: .95 },
-  'Mrs Bell': { h: 'adult', skin: 2, hair: 'bun', hc: '#7a3f24', top: 'apron', tc: '#d4705a', ac: '#fff6e2', legs: '#4d4a63', boots: '#4a3326', voice: 1.1 },
-  'Cleo': { h: 'adult', skin: 4, hair: 'pony', hc: '#1d1512', top: 'anorak', tc: '#2c86b8', legs: '#4b4f38', boots: '#6a3d22', hat: 'beanie', hatc: '#eaa836', voice: 1.2 },
+  'Mrs Bell': { h: 'adult', skin: 1, hair: 'bun', hc: '#7a3f24', top: 'apron', tc: '#d4705a', ac: '#fff6e2', legs: '#4d4a63', boots: '#4a3326', voice: 1.1 },
+  'Cleo': { h: 'adult', skin: 0, hair: 'pony', hc: '#d9a23c', top: 'anorak', tc: '#2c86b8', legs: '#4b4f38', boots: '#6a3d22', hat: 'beanie', hatc: '#eaa836', voice: 1.2 },
   'Ben': { h: 'adult', skin: 1, hair: 'short', hc: '#5a3820', top: 'anorak', tc: '#d4622f', legs: '#3f4a5a', boots: '#6a3d22', stubble: true, voice: .8 },
   'Mr Pike': { h: 'adult', skin: 0, hair: 'slick', hc: '#b0662e', tache: '#b0662e', top: 'coat', tc: '#e07a2c', legs: '#5a3a64', boots: '#2b1d1a', hat: 'bowler', hatc: '#5a3a64', voice: .85 },
-  'Isla': { h: 'adult', skin: 2, hair: 'scarfed', hc: '#3a2418', top: 'apron', tc: '#7a9a4a', ac: '#b9a98a', legs: '#5a5148', boots: '#4a3326', voice: 1.15 },
+  'Isla': { h: 'adult', skin: 1, hair: 'scarfed', hc: '#3a2418', top: 'apron', tc: '#7a9a4a', ac: '#b9a98a', legs: '#5a5148', boots: '#4a3326', voice: 1.15 },
   'Nessa': { h: 'adult', skin: 0, hair: 'long', hc: '#c9c6bf', top: 'raincoat', tc: '#f0b93a', legs: '#3a4a52', boots: '#3a5a4a', voice: .9 },
   'Mr Gale': { h: 'tall', skin: 1, hair: 'slick', hc: '#2b1a1a', tache: '#2b1a1a', top: 'stripes', tc: '#e5483d', tc2: '#fcedcd', legs: '#2f2547', boots: '#1f1420', hat: 'tophat', hatc: '#22284a', voice: .7 },
-  'Tamsin': { h: 'teen', skin: 4, hair: 'scarfed', hc: '#1d1512', scarfc: '#f7b733', top: 'overalls', tc: '#3a86a8', shirt: '#f7e3b4', boots: '#7a3f24', voice: 1.15 },
-  'Otis': { h: 'small', skin: 4, hair: 'short', hc: '#1d1512', top: 'jumper', tc: '#3f9f6b', legs: '#6a4a8a', boots: '#e5483d', scarf: '#f7b733', hat: 'bobble', hatc: '#e5483d', voice: 1.75 },
+  'Tamsin': { h: 'teen', skin: 0, hair: 'scarfed', hc: '#6a3a20', scarfc: '#f7b733', top: 'overalls', tc: '#3a86a8', shirt: '#f7e3b4', boots: '#7a3f24', voice: 1.15 },
+  'Otis': { h: 'small', skin: 0, hair: 'short', hc: '#6a3a20', top: 'jumper', tc: '#3f9f6b', legs: '#6a4a8a', boots: '#e5483d', scarf: '#f7b733', hat: 'bobble', hatc: '#e5483d', voice: 1.75 },
   'Commander Idris': { h: 'adult', skin: 5, hair: 'short', hc: '#141010', top: 'flight', tc: '#3a5fa8', boots: '#2a2a33', voice: .75 },
   'Nell': { h: 'adult', skin: 0, hair: 'curls', hc: '#c4562c', top: 'cardigan', tc: '#2a8f88', legs: '#3b2a5e', boots: '#4a2a3a', voice: 1.1 },
-  'Dr Sorrel': { h: 'adult', skin: 2, hair: 'bob', hc: '#e4e0d4', top: 'fieldcoat', tc: '#5b7f3b', legs: '#6b5a3c', boots: '#2f5a4a', glasses: true, voice: .98 },
+  'Dr Sorrel': { h: 'adult', skin: 0, hair: 'bob', hc: '#e4e0d4', top: 'fieldcoat', tc: '#5b7f3b', legs: '#6b5a3c', boots: '#2f5a4a', glasses: true, voice: .98 },
   'Jonah': { h: 'kid', skin: 0, hair: 'mop', hc: '#a9522a', top: 'anorak', tc: '#d9602f', legs: '#3f5a73', boots: '#6a4a2a', voice: 1.4 },
   'Mrs Pell': { h: 'adult', skin: 1, hair: 'pony', hc: '#6a4426', top: 'fieldcoat', tc: '#3d6f8f', legs: '#5a4a34', boots: '#4a5a2f', hat: 'flatcap', hatc: '#8a6a3a', voice: 1.05 }
 };
