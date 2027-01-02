@@ -19,10 +19,11 @@
    Remembers the last level / subject / board in localStorage ("nm-pick").
    Plausible: "Nav menu: open" {view}, "Nav menu: open lesson" {course, topic, view}.
    Past Papers (Dec 2026): adds a "Past Papers" item after Mini-lessons on every page with the header (pages
-   built by tools/past-papers/build-past-papers.py already have it). Hovering it shows every past papers course,
-   GCSE and A-Level side by side, subject → exam-board chips → that course's by-topic page; on a mini-lesson
-   page the lesson's own course is marked. Data: /past-papers/menu.json (written by the same tool), fetched only
-   when the menu is first used. Plausible: "Papers menu: open" {view}, "Papers menu: open course" {course, view}.
+   built by tools/past-papers/build-past-papers.py already have it). It works like the Mini-lessons panel
+   (since 2 Jan 2027): level (GCSE, A-Level, IB) → subject → exam board → topics, each opening that topic on the
+   course page. On a mini-lesson or past papers page it starts on that course. Data: /past-papers/menu.json and
+   menu-topics.json, fetched only when the menu is first used. The choice is kept in localStorage "nm-papers".
+   Plausible: "Papers menu: open" {view}, "Papers menu: open course" {course, topic, view}.
    Installed by tools/nav-menu-rollout.py (one <script> tag per header page; --undo removes it). */
 (function () {
   "use strict";
@@ -154,37 +155,15 @@
 
   var Q = "nav .nav-links .nm-ppanel ";
   var QCSS =
-    Q + ".nm-pp-top{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--border)}" +
-    Q + ".nm-pp-top h3{font-family:var(--fd,inherit);font-size:18px;font-weight:600;margin:0}" +
-    Q + ".nm-pp-top p{margin:0;font-size:14px;font-weight:600;color:var(--text-secondary);flex:1 1 320px}" +
-    Q + ".nm-pp-cols{display:grid;grid-template-columns:max-content max-content;gap:22px 56px}" +
-    "@media (max-width:1180px){" + Q + ".nm-pp-cols{column-gap:28px}" + Q + ".nm-pp-row b{white-space:normal!important;max-width:116px}}" +
-    "@media (min-width:821px) and (max-width:1040px){" + Q + ".nm-pp-cols{grid-template-columns:max-content}" +
-      Q + ".nm-inner{max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain}" + Q + ".nm-pp-row b{white-space:nowrap!important;max-width:none}}" +
-    Q + ".nm-pp-cols h4{font-family:var(--fd,inherit);font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px}" +
-    // each level is a grid: subject name, then one fixed column per board (AQA | Edexcel | OCR | CCEA), so pills line up and never wrap
-    Q + ".nm-pp-lv{display:grid;grid-template-columns:max-content repeat(var(--nb,4),max-content);column-gap:6px;align-content:start}" +
-    Q + ".nm-pp-lv h4{grid-column:1/-1}" +
-    Q + ".nm-pp-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:5px 8px;border-radius:10px}" +
-    Q + ".nm-pp-row:hover{background:var(--accent-soft)}" +
-    "html.sl " + Q + ".nm-pp-row:hover{background:#fff1c2}" +
-    Q + ".nm-pp-row b{font-size:15px;font-weight:700;line-height:1.2;padding-right:14px;white-space:nowrap}" +
-    Q + ".nm-pp-row a.nm-pp{justify-self:stretch;justify-content:center}" +
-    "@supports not (grid-template-columns:subgrid){" + Q + ".nm-pp-lv{display:block}" + Q + ".nm-pp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}" +
-      Q + ".nm-pp-row b{flex:1 1 100%}" + Q + ".nm-pp-c{display:none}}" +
-    Q + "a.nm-pp{display:inline-flex!important;align-items:baseline;gap:5px;width:auto!important;padding:4px 10px!important;white-space:nowrap;border:1.5px solid var(--border-accent)!important;border-radius:999px;" +
-      "background:var(--bg-card)!important;color:var(--text-primary)!important;font-size:13.5px!important;font-weight:800!important;text-decoration:none}" +
-    Q + "a.nm-pp small{font-size:11.5px;font-weight:700;color:var(--text-muted)}" +
-    Q + "a.nm-pp:hover," + Q + "a.nm-pp:focus-visible{background:var(--text-primary)!important;color:var(--bg-card)!important}" +
-    Q + "a.nm-pp:hover small," + Q + "a.nm-pp:focus-visible small{color:inherit}" +
-    Q + "a.nm-pp[aria-current]{box-shadow:inset 0 0 0 2px var(--accent)}" +
-    Q + ".nm-pp-dp{margin-top:16px;padding:10px 12px 12px;border-radius:14px;background:#efe1ff;color:#2c2840}" + Q + ".nm-pp-dp h4{font-family:var(--fd,inherit);font-size:15px;font-weight:600;margin:0 0 8px;color:#2c2840}" +
-    Q + ".nm-pp-dp h4 small{font-size:12.5px;font-weight:700;color:#4b4463;margin-left:6px}" + Q + ".nm-pp-dp>div{display:flex;flex-wrap:wrap;gap:6px}" + Q + ".nm-pp-dp a.nm-pp{background:#fff!important;color:#2c2840!important}" +
-    Q + ".nm-pp-dp a.nm-pp:hover," + Q + ".nm-pp-dp a.nm-pp:focus-visible{background:#2c2840!important;color:#fff!important}" +
-    "@media (max-width:820px){" + Q + ".nm-pp-top{display:none}" + Q + ".nm-pp-cols{grid-template-columns:1fr;gap:12px}" +
-      Q + ".nm-pp-lv{display:block}" + Q + ".nm-pp-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:8px 4px}" +
-      Q + ".nm-pp-row b{grid-column:1/-1;max-width:none!important;white-space:nowrap!important}" +
-      Q + ".nm-pp-c{display:none}" + Q + "a.nm-pp{padding:7px 13px!important;font-size:14.5px!important}}";
+    Q + ".nm-bd small{font-size:12px;font-weight:700;color:var(--text-muted);margin-left:5px}" +
+    Q + ".nm-bd[aria-pressed=true] small{color:inherit}" +
+    Q + "a.nm-l{justify-content:space-between;gap:12px}" +
+    Q + "a.nm-l small{flex:0 0 auto;font-size:12.5px;font-weight:700;color:var(--text-muted);white-space:nowrap;line-height:1.55}" +
+    Q + "h4.nm-gh{font-family:var(--fd,inherit);font-size:15px;font-weight:600;line-height:1.3;margin:14px 0 4px;padding:0 8px}" +
+    Q + "h4.nm-gh:first-of-type{margin-top:2px}" +
+    Q + ".nm-made{display:inline-block;background:#6a30b8;color:#fff;font-size:12.5px;font-weight:800;line-height:1.3;border-radius:999px;padding:4px 12px;margin:0 0 10px}" +
+    Q + ".nm-foot{display:flex;flex-wrap:wrap;gap:0 18px}" +
+    "@media (max-width:820px){" + Q + ".nm-foot{flex-direction:column}" + Q + ".nm-foot a.nm-cp{padding:8px!important;font-size:15px!important;margin-top:6px}}";
 
   // Shared open/close behaviour for a header item with a panel: hover on desktop, first tap opens on touch
   // screens (a second tap follows the link), ArrowDown opens and Escape closes, and inside the phone drawer
@@ -665,8 +644,13 @@
     });
   }
 
-  /* ---- Past Papers menu: GCSE and A-Level side by side, subject → exam-board chips → that course's page ---- */
-  var PP_LEVELS = [["GCSE", "GCSE"], ["A-level", "A-Level"]];
+  /* ---- Past Papers menu: level → subject → exam board → topics, laid out like the Mini-lessons menu (2 Jan 2027).
+     IB has our own made-up practice questions (IB papers can't be shared), so that level says so and never says
+     "past papers". Data: /past-papers/menu.json (courses) and menu-topics.json (each course's topics), both written by
+     tools/past-papers/build-dp-practice.py add_to_hub(). To add a level, give its courses a new "l" in menu.json and
+     list it here. ---- */
+  var PP_LEVELS = [["GCSE", "GCSE"], ["A-level", "A-Level"], ["IB", "IB"]];
+  var PP_BOARDS = ["AQA", "Edexcel", "OCR", "CCEA", "IB"];
   function initPapers() {
     var link = findLink(/^\/past-papers\/(index\.html)?$/);
     if (!link) {   // pages built before the section existed: add the item after Mini-lessons
@@ -678,67 +662,183 @@
       link = nli.firstChild;
     }
     if (/^\/past-papers\//.test(location.pathname)) link.classList.add("active");
-    var li = link.closest("li"), list = null, loading = null, opened = false;
+    var li = link.closest("li"), list = null, topics = {}, loading = null, opened = false, touched = false, step = "level";
+    var st = { level: "", subject: "", boards: {} }, subT = 0, lastX = 0;
+    try { var sv = JSON.parse(localStorage.getItem("nm-papers")); if (sv && sv.boards) { st = sv; touched = !!st.level; } } catch (e) {}
+    function keep() { touched = true; try { localStorage.setItem("nm-papers", JSON.stringify(st)); } catch (e) {} }
+
     var panel = document.createElement("div");
     panel.id = "nm-papers";
     panel.className = "nm-panel nm-ppanel";
     panel.hidden = true;
     panel.setAttribute("aria-label", "Past papers by course");
-    panel.innerHTML = '<div class="nm-panel-bridge"></div><div class="nm-inner"><div class="nm-pp-top"><h3>Past papers by topic</h3>' +
-      '<p>Every question from the official papers, sorted by specification topic, opening at the right page, with its mark scheme.</p>' +
-      '</div><div data-nm-pp aria-live="polite"><p class="nm-hint">Loading…</p></div></div>';
+    panel.innerHTML = '<div class="nm-panel-bridge"></div><div class="nm-inner">' +
+      '<div class="nm-mbar"><button type="button" class="nm-back" data-nm-back>‹ Back</button><span class="nm-crumb" data-nm-crumb></span></div>' +
+      '<div class="nm-top"><div class="nm-levels" data-nm-levels></div><a class="nm-all" href="/past-papers/">All past papers →</a></div>' +
+      '<div class="nm-body"><div class="nm-subjects" data-nm-subjects></div><div class="nm-course" data-nm-course aria-live="polite"></div></div></div>';
     li.appendChild(panel);
-    var box = panel.querySelector("[data-nm-pp]");
+    var elLv = panel.querySelector("[data-nm-levels]"), elSub = panel.querySelector("[data-nm-subjects]"),
+        elCourse = panel.querySelector("[data-nm-course]"), elCrumb = panel.querySelector("[data-nm-crumb]");
+
+    function get(u) { return fetch(u).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); }); }
     function ensure() {
-      if (!loading) loading = fetch("/past-papers/menu.json").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-        .then(function (m) { list = m; }).catch(function (e) { loading = null; throw e; });
+      if (!loading) loading = Promise.all([get("/past-papers/menu.json"), get("/past-papers/menu-topics.json").catch(function () { return {}; })]).then(function (r) {
+        topics = r[1];
+        list = r[0].map(function (e) {   // "Biology A" and "Geography B" are boards' own versions of one subject: one entry, the letter on the board
+          var m = / ([AB])$/.exec(e.s);
+          e.sub = m && e.l !== "IB" ? e.s.slice(0, -2) : e.s;
+          e.bd = e.b + (e.sub !== e.s ? " " + m[1] : "");
+          return e;
+        });
+        start();
+      }).catch(function (e) { loading = null; throw e; });
       return loading;
     }
-    // DP (IB) subjects: our own made-up questions, so they get a row of their own and never say "past papers"
-    function dpRow(here) {
-      var dp = list.filter(function (e) { return e.l === "DP"; });
-      if (!dp.length) return "";
-      return '<div class="nm-pp-dp"><h4>DP practice questions <small>made-up questions, not past papers</small></h4><div>' + dp.map(function (e) {
-        return '<a class="nm-pp" href="' + esc(e.u) + '" data-k="' + esc(e.u.split("/").filter(Boolean).slice(1).join("-")) + '"' + (here.indexOf(e.u) === 0 ? ' aria-current="page"' : "") + ">" + esc(e.s) + "</a>";
-      }).join("") + "</div></div>";
+    // Where the menu starts: the course page being read, or the lesson's own course; else the last choice here; else
+    // the level and subject last picked in Mini-lessons
+    function start() {
+      var p = location.pathname, c = list.filter(function (e) { return p.indexOf(e.u) === 0; })[0], k = window.__nmCourse || "";
+      var m = /^(.+)-(gcse|a-level|ibdp)-([a-z]+)$/.exec(k);
+      if (!c && m) c = find(m[2], m[1], m[3]);
+      if (c) { st.level = c.l; st.subject = c.sub; st.boards[c.l + "/" + c.sub] = c.u; return; }
+      if (m) { st.level = { gcse: "GCSE", "a-level": "A-level", ibdp: "IB" }[m[2]]; st.subject = ""; return; }   // no papers for this lesson's subject yet: same level
+      if (touched) return;
+      var ms = load(); c = ms.level && ms.subject && find(ms.level, ms.subject, (ms.boards || {})[ms.level + "/" + ms.subject]);
+      var lv = { gcse: "GCSE", "a-level": "A-level", ibdp: "IB" }[ms.level];
+      if (c) { st.level = c.l; st.subject = c.sub; if (c.hit) st.boards[c.l + "/" + c.sub] = c.u; } else if (lv) st.level = lv;
     }
-    function render() {
-      var here = location.pathname, mine = window.__nmCourse || "";
-      box.innerHTML = '<div class="nm-pp-cols">' + PP_LEVELS.map(function (lv) {
-        var subs = [];
-        list.forEach(function (e) { if (e.l === lv[0] && subs.indexOf(e.s) < 0) subs.push(e.s); });
-        if (!subs.length) return "";
-        var PP_BOARDS = ["AQA", "Edexcel", "OCR", "CCEA"], bds = [];
-        list.forEach(function (e) { if (e.l === lv[0] && bds.indexOf(e.b) < 0) bds.push(e.b); });
-        bds.sort(function (a, b) { var i = PP_BOARDS.indexOf(a), j = PP_BOARDS.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
-        return '<div class="nm-pp-lv" style="--nb:' + bds.length + '"><h4>' + lv[1] + "</h4>" + subs.map(function (s) {
-          var mine_ = list.filter(function (e) { return e.l === lv[0] && e.s === s; });
-          return '<div class="nm-pp-row"><b>' + esc(s) + "</b>" + bds.map(function (bd) {
-            var e = mine_.filter(function (x) { return x.b === bd; })[0];
-            if (!e) return '<span class="nm-pp-c"></span>';
-            var key = e.u.split("/").filter(Boolean).slice(1).join("-");   // /past-papers/gcse/physics/aqa/ → gcse-physics-aqa
-            var cur = here === e.u || (mine && mine === (e.s.toLowerCase().replace(/ /g, "-") + "-" + e.l.toLowerCase() + "-" + e.b.toLowerCase()));
-            return '<a class="nm-pp" href="' + esc(e.u) + '" data-k="' + esc(key) + '"' + (cur ? ' aria-current="page"' : "") + ' title="' +
-              esc(e.q.toLocaleString("en-GB") + " questions from " + e.p + " papers") + '">' + esc(e.b) + "<small>" + esc(e.spec.split(" ")[0]) + "</small></a>";
-          }).join("") + "</div>";
-        }).join("") + "</div>";
-      }).join("") + "</div>" + dpRow(here) + '<a class="nm-all" style="display:inline-block;margin:14px 0 0 0" href="/past-papers/">All past papers →</a>';
+    function find(lv, s, b) {
+      var L = { gcse: "GCSE", "a-level": "A-level", ibdp: "IB" }[lv], want = { "business-studies": "business", "maths-analysis-and-approaches": "maths-aa",
+        "english-language-and-literature": "english-a-language-and-literature" }[s] || s;
+      if (s === "english-language-and-literature" && L !== "IB") return null;
+      var own = list.filter(function (e) {
+        var x = L === "IB" ? e.u.split("/")[3] : e.sub.toLowerCase().replace(/ /g, "-");
+        return e.l === L && (x === want || x === s || (L === "IB" && want === "business" && x === "business-management"));
+      });
+      var h = own.filter(function (e) { return e.b.toLowerCase() === b; })[0];
+      if (h) h.hit = 1;
+      return h || own[0] || null;
     }
+    function levelName(l) { for (var i = 0; i < PP_LEVELS.length; i++) if (PP_LEVELS[i][0] === l) return PP_LEVELS[i][1]; return l; }
+    function subjects(lv) {
+      var out = [];
+      list.forEach(function (e) { if (e.l === lv && out.indexOf(e.sub) < 0) out.push(e.sub); });
+      return out.sort(function (a, b) { return a.localeCompare(b); });
+    }
+    function boards(lv, s) {
+      return list.filter(function (e) { return e.l === lv && e.sub === s; }).sort(function (a, b) {
+        return PP_BOARDS.indexOf(a.b) - PP_BOARDS.indexOf(b.b) || a.bd.localeCompare(b.bd); });
+    }
+    function qs(n) { return n.toLocaleString("en-GB"); }
+
+    function renderLevels() {
+      elLv.innerHTML = PP_LEVELS.map(function (l) {
+        return '<button type="button" class="nm-lv" data-lv="' + l[0] + '" aria-pressed="' + (l[0] === st.level) + '">' + l[1] + "</button>";
+      }).join("");
+    }
+    function renderSubjects() {
+      if (!list) { elSub.innerHTML = '<p class="nm-hint">Loading…</p>'; return; }
+      elSub.innerHTML = subjects(st.level).map(function (s) {
+        return '<button type="button" class="nm-sub" data-s="' + esc(s) + '" aria-pressed="' + (s === st.subject) + '">' + esc(s) + "</button>";
+      }).join("");
+      var on = elSub.querySelector("[aria-pressed=true]");
+      if (on && !mobile()) elSub.scrollTop = Math.max(0, on.offsetTop - elSub.clientHeight / 3);
+    }
+    function renderCourse() {
+      if (!list) { elCourse.innerHTML = ""; return; }
+      var ib = st.level === "IB", bs = st.subject ? boards(st.level, st.subject) : [];
+      if (!bs.length) { elCourse.innerHTML = '<p class="nm-hint">Point at a subject to see its ' + (ib ? "practice questions" : "past paper questions") + " by topic.</p>"; return; }
+      var c = bs.filter(function (x) { return x.u === st.boards[st.level + "/" + st.subject]; })[0] || bs[0];
+      var name = ib ? "IB " + c.sub : c.b + " " + levelName(c.l) + " " + c.s, key = c.u.split("/").filter(Boolean).slice(1).join("-");
+      function a(t) {
+        var h = c.u + (/\/$/.test(t[1]) ? t[1] : "#" + t[1]);
+        return '<li><a class="nm-l" href="' + esc(h) + '"' + (h === location.pathname ? ' aria-current="page"' : "") + ' data-k="' + esc(key) + '" data-t="' + esc(t[1].replace("/", "")) +
+          '"><span>' + esc(t[0]) + '</span><small title="' + qs(t[2]) + (t[2] === 1 ? " question" : " questions") + '">' + qs(t[2]) + " Qs</small></a></li>";
+      }
+      var ts = topics[c.u] || [], deep = ts.some(function (t) { return t[3]; });
+      elCourse.innerHTML = '<div class="nm-head"><h3>' + esc(name) + '</h3><span class="nm-meta">' + qs(c.q) +
+        (ib ? " practice questions by topic" + (c.p ? " · " + c.p + " mock papers" : "") : " questions by topic, from " + c.p + " official papers") + "</span></div>" +
+        (ib ? '<span class="nm-made">Made-up practice questions, not past papers</span>' : "") +
+        (bs.length > 1 ? '<div class="nm-boards" aria-label="Exam board">' + bs.map(function (x) {
+          return '<button type="button" class="nm-bd" data-b="' + esc(x.u) + '" aria-pressed="' + (x === c) + '">' + esc(x.bd) + "<small>" + esc(x.spec.split(" ")[0]) + "</small></button>";
+        }).join("") + "</div>" : "") +
+        (deep ? ts.map(function (t) { return (ts.length > 1 ? '<h4 class="nm-gh">' + esc(t[0]) + "</h4>" : "") + '<ol class="nm-lessons">' + (t[3] || [t]).map(a).join("") + "</ol>"; }).join("")
+              : '<ol class="nm-lessons">' + ts.map(a).join("") + "</ol>") +
+        '<div class="nm-foot"><a class="nm-cp" data-k="' + esc(key) + '" href="' + esc(c.u) + '">' + esc(name) + (ib ? " practice questions →" : " past papers, by topic or year →") + "</a>" +
+        (ib && c.p ? '<a class="nm-cp" data-k="' + esc(key) + '" data-t="mocks" href="' + esc(c.u) + '?view=mocks">' + esc(name) + " mock papers →</a>" : "") + "</div>";
+      elCourse.scrollTop = 0;
+    }
+    function renderAll() {
+      renderLevels(); renderSubjects(); renderCourse();
+      panel.setAttribute("data-step", step);
+      elCrumb.textContent = levelName(st.level) + (step === "course" && st.subject ? " · " + st.subject : "");
+    }
+    function setLevel(lv) {
+      if (st.level === lv) return;
+      st.level = lv;
+      if (list && subjects(lv).indexOf(st.subject) < 0) st.subject = "";
+      keep(); renderAll();
+    }
+    function setSubject(s) {
+      if (st.subject === s) return;
+      st.subject = s; keep();
+      [].forEach.call(elSub.querySelectorAll(".nm-sub"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-s") === s)); });
+      renderCourse();
+    }
+    function refocus(sel) { var f = panel.querySelector(sel); if (f) f.focus(); }
+    function trySub(s, wait) {   // still heading right after the wait? check again rather than switch
+      var x0 = lastX;
+      subT = setTimeout(function () { if (lastX > x0 + 6) trySub(s, 110); else setSubject(s); }, wait);
+    }
+
     wire(li, link, panel, {
       onHover: function () { ensure().catch(function () {}); },
       onOpen: function (focusFirst) {
+        function go() {
+          if (!st.level) st.level = "GCSE";
+          if (list && st.subject && subjects(st.level).indexOf(st.subject) < 0) st.subject = "";
+          renderAll();
+        }
+        if (mobile()) step = "level";
+        go();
         ensure().then(function () {
-          render();
-          if (focusFirst) { var f = panel.querySelector("a.nm-pp"); if (f) f.focus(); }
+          var had = panel.contains(document.activeElement);
+          go();
+          if (had || focusFirst) refocus(".nm-lv[aria-pressed=true]");
         }).catch(function () {
-          box.innerHTML = '<p class="nm-hint">Couldn’t load the list. <a href="/past-papers/">Open Past Papers →</a></p>';
+          elSub.innerHTML = "";
+          elCourse.innerHTML = '<p class="nm-hint">Couldn’t load the list. <a href="/past-papers/">Open Past Papers →</a></p>';
         });
         if (!opened) { opened = true; track("Papers menu: open", { view: mobile() ? "mobile" : "desktop" }); }
-      }
+      },
+      onClose: function () { clearTimeout(subT); },
+      onReset: function () { step = "level"; }
     });
+    panel.addEventListener("mousemove", function (e) { lastX = e.clientX; });
     panel.addEventListener("click", function (e) {
-      var a = e.target.closest("a.nm-pp");
-      if (a) track("Papers menu: open course", { course: a.getAttribute("data-k"), view: mobile() ? "mobile" : "desktop" });
+      var t = e.target.closest("button, a");
+      if (!t) return;
+      if (t.hasAttribute("data-lv")) { clearTimeout(subT); setLevel(t.getAttribute("data-lv")); if (mobile()) { step = "subject"; renderAll(); } else refocus(".nm-lv[aria-pressed=true]"); return; }
+      if (t.hasAttribute("data-s")) { clearTimeout(subT); setSubject(t.getAttribute("data-s")); if (mobile()) { step = "course"; renderAll(); li.parentNode.scrollTop = Math.max(0, li.offsetTop - 8); } return; }
+      if (t.hasAttribute("data-b")) { st.boards[st.level + "/" + st.subject] = t.getAttribute("data-b"); keep(); renderCourse(); refocus(".nm-bd[aria-pressed=true]"); return; }
+      if (t.hasAttribute("data-nm-back")) { step = step === "course" ? "subject" : "level"; renderAll(); return; }
+      if (t.pathname === location.pathname && t.hash) setTimeout(function () { document.dispatchEvent(new CustomEvent("nm:open", { detail: null })); }, 0);   // a topic on this very page: get out of the way
+      if (t.hasAttribute("data-k")) track("Papers menu: open course", { course: t.getAttribute("data-k"), topic: t.getAttribute("data-t") || "", view: mobile() ? "mobile" : "desktop" });
+    });
+    panel.addEventListener("mouseover", function (e) {
+      if (mobile()) return;
+      var lv = e.target.closest(".nm-lv"), sb = e.target.closest(".nm-sub");
+      if (lv) { clearTimeout(subT); var l = lv.getAttribute("data-lv"); subT = setTimeout(function () { setLevel(l); }, 140); return; }
+      if (sb) { clearTimeout(subT); trySub(sb.getAttribute("data-s"), st.subject ? 130 : 50); return; }
+      if (e.target.closest(".nm-course")) clearTimeout(subT);
+    });
+    panel.addEventListener("keydown", function (e) {
+      var t = e.target, row = t.classList.contains("nm-lv") ? ".nm-lv" : t.classList.contains("nm-sub") ? ".nm-sub" : "";
+      if (!row) return;
+      var all = [].slice.call(panel.querySelectorAll(row)), i = all.indexOf(t),
+          fwd = row === ".nm-lv" ? "ArrowRight" : "ArrowDown", back = row === ".nm-lv" ? "ArrowLeft" : "ArrowUp";
+      if (e.key === fwd && i < all.length - 1) { e.preventDefault(); all[i + 1].focus(); }
+      if (e.key === back && i > 0) { e.preventDefault(); all[i - 1].focus(); }
     });
   }
 

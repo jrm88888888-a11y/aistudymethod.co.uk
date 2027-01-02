@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build-dp-practice.py — the DP practice questions inside the Past Papers section.
+"""build-dp-practice.py — the IB (DP) practice questions inside the Past Papers section.
 
   python3 tools/past-papers/build-dp-practice.py          (from the site root)
 
@@ -8,24 +8,32 @@ posted, so this section holds Velvet Study's own questions instead, as text on t
 under each one (the GCSE and A-level pages link out to the boards' files).
 
 Reads   classcraft/_data/dp-practice/<course>.json   (questions and mark schemes as approved by Billy, 2 Jan 2027)
-Writes  past-papers/dp-practice-questions/<course>/index.html            by topic, and the mock papers
-        past-papers/dp-practice-questions/<course>/<topic>/index.html    the questions
-        past-papers/dp-practice-questions/<course>/mock-papers/<paper>/index.html
-        past-papers/dp-practice-questions/links.json                     mini-lesson -> topic page (lesson-next.js)
+Writes  past-papers/ib-practice-questions/<course>/index.html            by topic, and the mock papers
+        past-papers/ib-practice-questions/<course>/<topic>/index.html    the questions
+        past-papers/ib-practice-questions/<course>/mock-papers/<paper>/index.html
+        past-papers/ib-practice-questions/links.json                     mini-lesson -> topic page (lesson-next.js)
 and adds the section to past-papers/index.html and past-papers/menu.json. build-past-papers.py calls add_to_hub()
 at the end of its own run, so rebuilding the past papers keeps the section.
 
-INDEXED lists what search engines may show. The course pages are open; topic pages are opened in stages.
-Mock papers stay out of search so that students can meet them fresh.
+Names (Billy, 2 Jan 2027): pages, titles and addresses say "IB", because that is what students search for. The
+section went live that morning as past-papers/dp-practice-questions/; those addresses now forward here.
+
+Search engines: course pages and every topic page are open and go in the sitemap (Billy, 2 Jan 2027). Mock papers
+stay out of search (MOCKS_INDEXED) so that students can meet them fresh.
+
+Also writes past-papers/menu-topics.json, the topic lists in the header's Past Papers menu, for every course in
+menu.json. GCSE and A-level lists are read from the built course pages, so their links always match the pages.
 """
 import json, os, re, sys, html, glob
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA = "classcraft/_data/dp-practice"
-BASE = "past-papers/dp-practice-questions"
+BASE = "past-papers/ib-practice-questions"
+OLD = "past-papers/dp-practice-questions"      # first address of the section, forwarded
 SITE = "https://aistudymethod.com"
 ORDER = ["biology", "business-management", "chemistry", "english-a-language-and-literature", "english-b", "geography", "history", "maths-aa", "physics", "psychology"]
-INDEXED_TOPICS = {"chemistry"}      # courses whose topic pages are open to search engines (2 Jan 2027: Chemistry first)
-CSS_V = "20270102"
+MOCKS_INDEXED = False
+SHORT = {"maths-aa": "IB Maths AA", "english-a-language-and-literature": "IB English A Language and Literature"}   # for search titles
+CSS_V = "20270102b"
 def esc(s): return html.escape(str(s), quote=True)
 def read(p): return open(os.path.join(ROOT, p), encoding="utf-8").read()
 def put(p, s):
@@ -72,13 +80,25 @@ PAGE = """<!DOCTYPE html>
 """
 BADGE = '<span class="dp-badge">Practice questions · not past papers</span>'
 
-def page(path, course, title, desc, body, indexed, sh, data="", extra="", css=""):
+STUB = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>%(title)s</title>
+<link rel="canonical" href="%(canon)s">
+<meta http-equiv="refresh" content="0; url=%(to)s">
+<script>location.replace("%(to)s"+location.search+location.hash)</script>
+</head><body><p>This page has moved: <a href="%(to)s">%(title)s</a></p></body></html>
+"""
+
+def page(path, course, title, desc, body, indexed, sh, data="", extra="", css="", trail=()):
     prefs, head, nav, foot = sh
+    put(f"{path.replace(BASE, OLD, 1)}/index.html", STUB % dict(title=esc(title), canon=esc(f"{SITE}/{path}/"), to=f"/{path}/"))
+    tr = [("Past Papers", "/past-papers/")] + list(trail)
+    head += '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": k, "name": t, "item": SITE + u} for k, (t, u) in enumerate(tr, 1)]}, ensure_ascii=False) + "</script>\n"
     return put(f"{path}/index.html", PAGE % dict(prefs=prefs, head=head, css=f'<link rel="stylesheet" href="/past-papers/{css}?v={CSS_V}">\n' if css else "", nav=nav, foot=foot, v=CSS_V, course=esc(course), title=esc(title), desc=esc(desc),
         canon=esc(f"{SITE}/{path}/"), robots="" if indexed else '<meta name="robots" content="noindex">\n', body=body, data=data, extra=extra))
 
 def crumb(*parts):
-    out = ['<a href="/past-papers/">Past Papers</a>', '<a href="/past-papers/#dp">DP practice questions</a>']
+    out = ['<a href="/past-papers/">Past Papers</a>', '<a href="/past-papers/#ib">IB practice questions</a>']
     for t, u in parts: out.append(f'<a href="{esc(u)}">{esc(t)}</a>' if u else esc(t))
     return '<div class="dp-crumb">' + " › ".join(out) + "</div>"
 
@@ -123,7 +143,8 @@ def guide(g, label="How to mark longer answers"):
 TOOLS = '<div class="dp-tools"><button type="button" data-do="all">Show all mark schemes</button><button type="button" data-do="print">Print questions</button><button type="button" data-do="printms">Print with mark schemes</button></div>'
 
 def build(path, sh):
-    c = json.load(open(path, encoding="utf-8")); NOUN[0] = c.get("noun", "question"); css = c.get("css"); slug = c["slug"]; base = f"{BASE}/{slug}"; changed = 0
+    c = json.load(open(path, encoding="utf-8")); NOUN[0] = c.get("noun", "question"); css = c.get("css"); slug = c["slug"]
+    c["title"] = re.sub(r"^DP ", "IB ", c["title"]); short = SHORT.get(slug, c["title"]); top = (f"{short} practice {NOUN[0]}s", f"/{BASE}/{slug}/"); base = f"{BASE}/{slug}"; changed = 0
     title = f'{c["title"]} practice questions'
     groups = []
     for t in c["topics"]:
@@ -156,12 +177,13 @@ def build(path, sh):
     body = (crumb((c["subject"], None)) + f'<div class="dp-head"><div>{BADGE}<h1>{esc(title)}</h1><p>{nq(nall)} by topic, with mark schemes · SL and HL · {esc(c["syllabus"])}</p></div>{tabs}</div>'
             + '<p class="dp-what">These are made-up questions, written by Velvet Study to practise with. They are <b>not</b> past papers: IB past papers can’t be shared here.</p>'
             + (c.get("intro") or "") + f'<div data-view="topics">{LEVELBAR}<div class="dp-cols"><aside class="dp-side"><b>TOPICS</b>{"".join(side)}</aside><div class="dp-main">{"".join(main)}</div></div></div>{mocks}')
-    desc = f'{nall} original {c["title"]} practice {NOUN[0]}s for SL and HL, sorted by topic, each with a mark scheme. Made-up questions from Velvet Study, not past papers.'
-    changed += page(base, slug, f"{title} by topic | Velvet Study", desc, body, True, sh, extra=esc(c.get("credit", "")))
+    desc = f'{nall} original {c["title"]} practice {NOUN[0]}s for SL and HL, sorted by topic, each with a mark scheme{", plus " + str(len(c["mocks"])) + " mock papers" if c["mocks"] else ""}. Made-up questions from Velvet Study, not past papers.'
+    changed += page(base, slug, f"{top[0]} by topic | Velvet Study", desc, body, True, sh, trail=[top], extra=esc(c.get("credit", "")))
     # ---- topic pages
     flat = c["topics"]
     for k, t in enumerate(flat):
         (sn, sm), (hn, hm) = counts(t); tt = f'{t["code"]} {t["name"]}' if t.get("code") else t["name"]
+        tp = tt + (f" {NOUN[0]}s" if tt.lower().endswith("practice") else f": practice {NOUN[0]}s")
         ls = t.get("lessons") or []
         learn = ('<div class="dp-learn"><span>New to this? Learn it first.</span>' + "".join(f'<a href="{esc(l["url"])}">{esc(l.get("label") or (l["level"] + " mini-lesson"))}</a>' for l in ls) + "</div>") if ls else ""
         mixed = len({i["level"] for s in t["sections"] for i in s["items"]}) > 1
@@ -171,15 +193,16 @@ def build(path, sh):
                 + learn + f'<div class="dp-bar">{LEVELBAR if mixed else ""}{TOOLS}</div>' + (t.get("intro") or "") + guide(t.get("guide"), t.get("guide_label", "How to mark longer answers")) + sections(t["sections"]) + nav)
         desc = f'{nq(len([i for s in t["sections"] for i in s["items"]]))} on {t["name"]} for {c["title"]}, SL and HL, with mark schemes. Original practice questions from Velvet Study, not past papers.'
         if not sn: desc = desc.replace("SL and HL", "HL")
-        changed += page(f"{base}/{t['slug']}", slug, f'{t["name"]}: {title} | Velvet Study', desc, body, slug in INDEXED_TOPICS, sh, data=f' data-topic="{esc(t["slug"])}"', extra=esc(t.get("credit") or c.get("credit", "")), css=css)
+        changed += page(f"{base}/{t['slug']}", slug, f"{short} {tp} | Velvet Study", desc, body, True, sh, trail=[top, (tt, f"/{base}/{t['slug']}/")], data=f' data-topic="{esc(t["slug"])}"', extra=esc(t.get("credit") or c.get("credit", "")), css=css)
     # ---- mock papers
     for m in c["mocks"]:
         bits = [m.get("level_label") or m["level"], f'{m["minutes"]} min' if m.get("minutes") else "", f'{m["marks"]} marks' if m.get("marks") else ""]
         body = (crumb((c["subject"], f"/{base}/"), (f'{m["set"]}, {m["paper"]}', None)) + f'<div class="dp-head"><div>{BADGE.replace("Practice questions", "Made-up mock paper").replace("not past papers", "not a past paper")}<h1>{esc(c["title"])} {esc(m["set"][0].lower() + m["set"][1:] if m["set"].startswith("Mock") else m["set"])}: {esc(m["paper"])}</h1><p>{esc(" · ".join(b for b in bits if b))}</p></div></div>'
                 + (f'<p class="dp-what">{esc(m["instructions"])}</p>' if m.get("instructions") else "") + f'<div class="dp-bar">{TOOLS}</div>' + (m.get("intro") or "") + guide(m.get("guide")) + sections(m["sections"])
                 + f'<div role="navigation" class="dp-next" aria-label="Mock papers"><a href="/{base}/?view=mocks">← All {esc(c["title"])} mock papers</a></div>')
-        changed += page(f"{base}/mock-papers/{m['slug']}", slug, f'{c["title"]} {m["set"]} {m["paper"]} (made-up mock) | Velvet Study', f'A made-up {c["title"]} mock paper with mark scheme, for timed practice. Written by Velvet Study. Not a past paper.', body, False, sh, data=f' data-topic="{esc(m["slug"])}"', extra=esc(c.get("credit", "")), css=css)
-    info = dict(slug=slug, subject=c["subject"], title=c["title"], url=f"/{base}/", questions=nall, noun=NOUN[0], mocks=len(c["mocks"]), sets=len({m["set"] for m in c["mocks"]}), syllabus=c["syllabus"])
+        changed += page(f"{base}/mock-papers/{m['slug']}", slug, f'{short} {m["set"]} {m["paper"]} (made-up mock) | Velvet Study', f'A made-up {c["title"]} mock paper with mark scheme, for timed practice. Written by Velvet Study. Not a past paper.', body, MOCKS_INDEXED, sh, trail=[top, (f'{m["set"]}, {m["paper"]}', f"/{base}/mock-papers/{m['slug']}/")], data=f' data-topic="{esc(m["slug"])}"', extra=esc(c.get("credit", "")), css=css)
+    info = dict(slug=slug, subject=c["subject"], title=c["title"], url=f"/{base}/", questions=nall, noun=NOUN[0], mocks=len(c["mocks"]), sets=len({m["set"] for m in c["mocks"]}), syllabus=c["syllabus"],
+                topics=[[g, [[f'{t["code"]} {t["name"]}' if t.get("code") else t["name"], t["slug"] + "/", sum(len(s["items"]) for s in t["sections"])] for t in ts]] for g, ts in groups])
     links = {}
     for t in flat:
         for l in t.get("lessons") or []:
@@ -198,25 +221,49 @@ def add_to_hub():
     if not os.path.exists(f): return
     infos = json.load(open(f, encoding="utf-8"))
     hub = read("past-papers/index.html")
-    hub = re.sub(r"<!-- DP-START -->.*?<!-- DP-END -->\n?", "", hub, flags=re.S)
+    hub = re.sub(r"<!-- (?:DP|IB)-START -->.*?<!-- (?:DP|IB)-END -->\n?", "", hub, flags=re.S)
     hub = re.sub(r'<div role="navigation" class="ph-jump".*?</div>\n?', "", hub, flags=re.S)
     cards = "".join(f'<a class="ph-board ph-dp" href="{esc(i["url"])}" data-k="{esc(i["slug"])}-dp"><b>{esc(i["subject"])}</b>'
                     f'<span>{i["questions"]:,} practice {i["noun"]}s' + (f' · {i["mocks"]} mock papers' if i["mocks"] else "") + "</span><i>→</i></a>" for i in infos)
-    sec = ('<!-- DP-START --><section class="ph-level" id="dp"><style>.ph-level{scroll-margin-top:90px}.ph-dpbox{background:#efe1ff;border:2px solid var(--ink);border-radius:22px;padding:20px}'
+    sec = ('<!-- IB-START --><section class="ph-level" id="ib"><span id="dp"></span><style>.ph-level{scroll-margin-top:90px}.ph-dpbox{background:#efe1ff;border:2px solid var(--ink);border-radius:22px;padding:20px}'
            '.ph-dpbox p{margin:0 0 14px;font-size:16px;line-height:1.5;max-width:760px}.ph-tag{display:inline-block;background:#6a30b8;color:#fff;font-family:var(--fd);font-weight:600;font-size:14px;border-radius:999px;padding:4px 14px;margin:0 0 10px}'
            '.ph-jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.ph-jump a{font-family:var(--fd);font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border:2px solid var(--ink);border-radius:12px;padding:6px 16px;background:#fff}.ph-jump a:hover{background:#fff1c2}.ph-jump a.dp{background:#efe1ff}</style>'
-           '<h2>DP (IB Diploma)</h2><div class="ph-dpbox"><span class="ph-tag">Practice questions · not past papers</span>'
+           '<h2>IB Diploma (DP)</h2><div class="ph-dpbox"><span class="ph-tag">Practice questions · not past papers</span>'
            '<p>IB past papers can’t be shared here, so these are made-up questions, written by Velvet Study, with mark schemes. Sorted by topic, for SL and HL.</p>'
-           f'<div class="ph-grid">{cards}</div></div></section><!-- DP-END -->\n')
+           f'<div class="ph-grid">{cards}</div></div></section><!-- IB-END -->\n')
     hub = hub.replace('<section class="ph-level"><h2>GCSE</h2>', '<section class="ph-level" id="gcse"><h2>GCSE</h2>').replace('<section class="ph-level"><h2>A-level</h2>', '<section class="ph-level" id="a-level"><h2>A-level</h2>')
     i = hub.index('<section class="ph-level" id="gcse">')
-    hub = hub[:i] + '<div role="navigation" class="ph-jump" aria-label="Level"><a href="#gcse">GCSE</a><a href="#a-level">A-level</a><a class="dp" href="#dp">DP practice questions</a></div>\n' + hub[i:]
+    hub = hub[:i] + '<div role="navigation" class="ph-jump" aria-label="Level"><a href="#gcse">GCSE</a><a href="#a-level">A-level</a><a class="dp" href="#ib">IB practice questions</a></div>\n' + hub[i:]
     j = hub.index('<p class="ph-note">'); hub = hub[:j] + sec + hub[j:]
+    hub = hub.replace("<title>GCSE and A-level past papers by topic |", "<title>GCSE and A-level past papers and IB practice questions by topic |")
+    hub = hub.replace('content="GCSE and A-level past papers by topic"', 'content="GCSE and A-level past papers and IB practice questions by topic"')
+    hub = hub.replace("with links to the official question papers and mark schemes.\">", "with links to the official question papers and mark schemes. Plus original IB Diploma practice questions.\">")
     hub = hub.replace('<p class="ph-note">Every link opens', '<p class="ph-note">Every GCSE and A-level link opens')
     put("past-papers/index.html", hub)
-    menu = [m for m in json.loads(read("past-papers/menu.json")) if m.get("l") != "DP"]
-    menu += [dict(l="DP", s=i["subject"], b="DP", spec="", u=i["url"], q=i["questions"], p=i["mocks"]) for i in infos]
+    menu = [m for m in json.loads(read("past-papers/menu.json")) if m.get("l") not in ("DP", "IB")]
+    menu += [dict(l="IB", s=i["subject"], b="IB", spec="", u=i["url"], q=i["questions"], p=i["mocks"]) for i in infos]
     put("past-papers/menu.json", json.dumps(menu, separators=(",", ":"), ensure_ascii=False))
+    put("past-papers/menu-topics.json", json.dumps(menu_topics(menu, infos), separators=(",", ":"), ensure_ascii=False))
+
+def menu_topics(menu, infos):
+    """course address -> [[topic, anchor or folder, questions, [the same for each part]], ...] for nav-menu.js.
+    A course with only a few big units (A-level Chemistry has three) lists the parts of each unit too."""
+    out = {i["url"]: [[g, "", sum(x[2] for x in ts), ts] for g, ts in i["topics"]] for i in infos}
+    num = lambda x: int(re.sub(r"\D", "", x) or 0)
+    for m in menu:
+        if m["u"] in out: continue
+        s = read(m["u"].strip("/") + "/index.html")
+        units = re.findall(r'<a href="#([^"]+)" data-u="[^"]*"><span>(.*?)</span><small>(.*?)</small>', s)
+        secs = {k: b for k, b in re.findall(r'<section class="pp-unit" id="([^"]+)">(.*?)</section>', s, flags=re.S)}
+        cards = {}
+        for a, _, _ in units:       # each part's own number of questions; parts with none are left out
+            for c in secs.get(a, "").split('<div class="pp-card" id="')[1:]:
+                x = re.match(r'([^"]+)".*?<h3>(.*?)</h3>.*?data-total="(\d+)"', c, flags=re.S)
+                if x and int(x[3]): cards.setdefault(a, []).append([html.unescape(re.sub(r"<[^>]+>", "", x[2])), x[1], int(x[3])])
+        deep = len(units) <= 5 and sum(map(len, cards.values())) <= 60 and all(a in cards for a, _, q in units if num(q))
+        out[m["u"]] = [[html.unescape(t), a, num(q)] + ([cards[a]] if deep else []) for a, t, q in units if num(q)]
+        if not units: print("no topic list found:", m["u"])
+    return out
 
 def main():
     sh = shell(); infos, links, ch, n = [], {}, 0, 0

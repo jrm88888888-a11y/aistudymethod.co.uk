@@ -17,6 +17,11 @@ lastmod is the last git commit date of the file (%cI). Files with uncommitted
 changes or not yet tracked get today's date. <changefreq>/<priority> are not
 emitted (Google ignores them).
 
+--committed   list only pages already committed, with their commit dates. Use it when the folder also
+              holds work that is not being pushed yet, so the sitemap never lists a page that is not live.
+              Changed files are read as committed, not as they are in the folder (2 Jan 2027).
+--tree=<id>   the same, for a tree that is about to be committed (git write-tree). _dev/push-*.sh use it.
+
 Output:
     sitemap.xml              sitemap index
     sitemaps/core.xml        root pages, guides/, games/, classcraft/*.html hubs
@@ -24,12 +29,16 @@ Output:
     sitemaps/adventures.xml  classcraft/adventures/
     sitemaps/teach.xml       teach/ (teacher course pages)
     sitemaps/lessons.xml     lessons/ (student course pages)
+    sitemaps/past-papers.xml past-papers/ (hub and the courses open to search)
 """
 import os, re, sys, subprocess, datetime
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 SITE = "https://aistudymethod.com/"
 CHECK = "--check" in sys.argv
+TREE = next((a[7:] for a in sys.argv if a.startswith("--tree=")), "HEAD" if "--committed" in sys.argv else "")
+COMMITTED = bool(TREE)
+AS_COMMITTED = {}       # path -> text in TREE, for files that differ in the folder
 
 # section name -> list of (root dir, recurse?)
 SECTIONS = {
@@ -38,6 +47,7 @@ SECTIONS = {
     "adventures": [("classcraft/adventures", True)],
     "teach": [("teach", True)],
     "lessons": [("lessons", True)],
+    "past-papers": [("past-papers", True)],   # only the pages without noindex (22 Dec 2026)
 }
 SKIP = re.compile(r"(^|/)(404\.html|feedback-survey\.html|Velvet-Method-Prompt-Library\.html|.*-launcher\.html|.*\.bak|.*backup.*)$", re.I)
 
@@ -72,7 +82,7 @@ def url_for(path):
 
 def classify(path):
     try:
-        s = open(path, encoding="utf-8", errors="ignore").read()
+        s = AS_COMMITTED[path] if path in AS_COMMITTED else open(path, encoding="utf-8", errors="ignore").read()
     except OSError:
         return "unreadable", None
     if RX_NOINDEX.search(s) or RX_NOINDEX2.search(s):
@@ -104,12 +114,20 @@ def walk(root, recurse):
 
 def main():
     dates, dirty = git_dates()
+    if COMMITTED:
+        git = lambda *a: subprocess.run(["git", "-c", "core.quotepath=off", *a], capture_output=True, text=True, errors="ignore").stdout
+        live = set(git("ls-tree", "-r", "--name-only", TREE).splitlines())
+        dirty = set() if TREE == "HEAD" else set(git("diff", "--name-only", "HEAD", TREE).splitlines())
+        for p in git("diff", "--name-only", TREE).splitlines():
+            if p.endswith(".html") and p in live: AS_COMMITTED[p] = git("show", f"{TREE}:{p}")
     today = datetime.date.today().isoformat()
     results, skipped = {}, {}
     for sec, roots in SECTIONS.items():
         urls = []
         for root, rec in roots:
             for p in walk(root, rec):
+                if COMMITTED and p not in live:
+                    skipped.setdefault("not committed yet", []).append(p); continue
                 if SKIP.search(p):
                     skipped.setdefault("skip-pattern", []).append(p); continue
                 kind, u = classify(p)
@@ -147,7 +165,7 @@ def main():
             newest = max((lm for _, lm in urls), default=today)
             fh.write(f"  <sitemap><loc>{SITE}sitemaps/{sec}.xml</loc><lastmod>{newest}</lastmod></sitemap>\n")
         fh.write("</sitemapindex>\n")
-    print("wrote sitemap.xml + sitemaps/{core,revise,adventures,teach,lessons}.xml")
+    print("wrote sitemap.xml + sitemaps/{core,revise,adventures,teach,lessons,past-papers}.xml")
 
 if __name__ == "__main__":
     main()
