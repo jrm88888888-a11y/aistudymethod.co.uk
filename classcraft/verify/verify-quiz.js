@@ -93,7 +93,7 @@
   function tile(tag,attrs,icon,title,text){
     return '<'+tag+' class="vo" '+attrs+'><span class="vo-i" aria-hidden="true">'+icon+'</span><span class="vo-t"><b>'+title+'</b><span>'+text+'</span></span><span class="vo-a" aria-hidden="true">→</span></'+tag+'>';
   }
-  function arcadeTile(){ return opts.arcade?tile('a','data-o="arcade" href="'+esc(opts.arcade)+'"',ICON.arcade,'Revision Arcade','Games already set to this topic'):''; }
+  function arcadeTile(){ return opts.arcade?tile('a','data-o="arcade" href="'+esc(opts.arcade)+'"',ICON.arcade,'Revision Arcade',esc(opts.arcadeText||'Games already set to this topic')):''; }
   function examTile(){ return opts.exam?tile('a','data-o="exam" href="#exam"',ICON.exam,'Past exam questions',opts.exam.length+' real '+esc(optsMeta.board)+' questions with mark schemes'):''; }
   function wireTiles(){
     Array.prototype.forEach.call(root.querySelectorAll('.vo[data-o]'),function(el){
@@ -114,12 +114,14 @@
   }
   function renderExam(){
     examFrom=view==='report'?'report':'choice'; view='exam';
+    var tiers=opts.exam.some(function(x){return x.t==='F';})&&opts.exam.some(function(x){return x.t==='H';});
     root.innerHTML='<div style="padding:26px 0 2px"><span class="badge">Verify · Past exam questions</span>'
       +'<h1>'+esc(opts.name)+'</h1><p class="sub">Answer on paper, then mark it with the real mark scheme. Links open '+esc(optsMeta.board)+'’s own PDFs.</p>'
       +(opts.note?'<p class="ex-note">'+esc(opts.note)+'</p>':'')+'</div>'
+      +(tiers?'<div class="tiers" role="group" aria-label="Tier"><button type="button" data-tier="all">All</button><button type="button" data-tier="F">Foundation</button><button type="button" data-tier="H">Higher</button></div>':'')
       +'<ol class="exs">'+opts.exam.map(function(x){
         var pg=function(u){ var m=/#page=(\d+)/.exec(u); return m?' · p.'+m[1]:''; }, id=x.s+' '+x.p+' Q'+x.n;
-        return '<li class="ex"><div class="ex-b"><span class="ex-g">'+esc(x.g)+'</span><b>'+esc(x.f)+'</b>'
+        return '<li class="ex" data-t="'+esc(x.t||'')+'"><div class="ex-b"><span class="ex-g">'+esc(x.g)+'</span><b>'+esc(x.f)+'</b>'
           +'<span class="ex-m"><strong>'+x.m+' mark'+(x.m===1?'':'s')+(x.spag?' + '+x.spag+' SPaG':'')+'</strong> · '+esc(x.s)+' · '+esc(x.p)+' · Q'+esc(x.n)+(x.fig?'<br>'+esc(x.fig):'')+'</span></div>'
           +'<div class="ex-l"><a class="vbtn sm" data-k="question" target="_blank" rel="noopener" href="'+esc(x.q)+'" aria-label="Question, '+esc(id)+' (PDF)">Question'+pg(x.q)+'</a>'
           +'<a class="vbtn ghost sm" data-k="mark scheme" target="_blank" rel="noopener" href="'+esc(x.a)+'" aria-label="Mark scheme, '+esc(id)+' (PDF)">Mark scheme'+pg(x.a)+'</a></div></li>';
@@ -127,6 +129,18 @@
       +'<div class="actions"><button type="button" class="vbtn ghost" id="exback">← '+(examFrom==='report'?'Back to your result':'Other ways to check')+'</button>'
       +(opts.all?'<a class="vbtn ghost" href="'+esc(opts.all)+'">All past questions on this topic →</a>':'')+'</div>';
     window.scrollTo(0,0);
+    if(tiers){
+      // the same remembered choice as the Past Papers pages
+      var set=function(t,save){
+        if(!/^(F|H)$/.test(t)) t='all';
+        Array.prototype.forEach.call(root.querySelectorAll('.tiers button'),function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-tier')===t?'true':'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.ex'),function(l){ l.hidden=t!=='all'&&l.getAttribute('data-t')!==t; });
+        if(save) try{ localStorage.setItem('pp-tier',t); }catch(e){}
+      };
+      var saved=''; try{ saved=localStorage.getItem('pp-tier')||''; }catch(e){}
+      set(saved);
+      Array.prototype.forEach.call(root.querySelectorAll('.tiers button'),function(b){ b.onclick=function(){ set(b.getAttribute('data-tier'),true); }; });
+    }
     document.getElementById('exback').onclick=function(){ history.replaceState(null,'',location.pathname+location.search); if(examFrom==='report') renderReport(true); else renderChoice(); window.scrollTo(0,0); };
     Array.prototype.forEach.call(root.querySelectorAll('.ex-l a'),function(a){ a.addEventListener('click',function(){ track('Verify exam question',{link:a.getAttribute('data-k'),topic:key}); }); });
   }
