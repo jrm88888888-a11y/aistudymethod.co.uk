@@ -178,6 +178,9 @@
     Q + "a.nm-pp:hover," + Q + "a.nm-pp:focus-visible{background:var(--text-primary)!important;color:var(--bg-card)!important}" +
     Q + "a.nm-pp:hover small," + Q + "a.nm-pp:focus-visible small{color:inherit}" +
     Q + "a.nm-pp[aria-current]{box-shadow:inset 0 0 0 2px var(--accent)}" +
+    Q + ".nm-pp-dp{margin-top:16px;padding:10px 12px 12px;border-radius:14px;background:#efe1ff;color:#2c2840}" + Q + ".nm-pp-dp h4{font-family:var(--fd,inherit);font-size:15px;font-weight:600;margin:0 0 8px;color:#2c2840}" +
+    Q + ".nm-pp-dp h4 small{font-size:12.5px;font-weight:700;color:#4b4463;margin-left:6px}" + Q + ".nm-pp-dp>div{display:flex;flex-wrap:wrap;gap:6px}" + Q + ".nm-pp-dp a.nm-pp{background:#fff!important;color:#2c2840!important}" +
+    Q + ".nm-pp-dp a.nm-pp:hover," + Q + ".nm-pp-dp a.nm-pp:focus-visible{background:#2c2840!important;color:#fff!important}" +
     "@media (max-width:820px){" + Q + ".nm-pp-top{display:none}" + Q + ".nm-pp-cols{grid-template-columns:1fr;gap:12px}" +
       Q + ".nm-pp-lv{display:block}" + Q + ".nm-pp-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:8px 4px}" +
       Q + ".nm-pp-row b{grid-column:1/-1;max-width:none!important;white-space:nowrap!important}" +
@@ -691,6 +694,14 @@
         .then(function (m) { list = m; }).catch(function (e) { loading = null; throw e; });
       return loading;
     }
+    // DP (IB) subjects: our own made-up questions, so they get a row of their own and never say "past papers"
+    function dpRow(here) {
+      var dp = list.filter(function (e) { return e.l === "DP"; });
+      if (!dp.length) return "";
+      return '<div class="nm-pp-dp"><h4>DP practice questions <small>made-up questions, not past papers</small></h4><div>' + dp.map(function (e) {
+        return '<a class="nm-pp" href="' + esc(e.u) + '" data-k="' + esc(e.u.split("/").filter(Boolean).slice(1).join("-")) + '"' + (here.indexOf(e.u) === 0 ? ' aria-current="page"' : "") + ">" + esc(e.s) + "</a>";
+      }).join("") + "</div></div>";
+    }
     function render() {
       var here = location.pathname, mine = window.__nmCourse || "";
       box.innerHTML = '<div class="nm-pp-cols">' + PP_LEVELS.map(function (lv) {
@@ -711,7 +722,7 @@
               esc(e.q.toLocaleString("en-GB") + " questions from " + e.p + " papers") + '">' + esc(e.b) + "<small>" + esc(e.spec.split(" ")[0]) + "</small></a>";
           }).join("") + "</div>";
         }).join("") + "</div>";
-      }).join("") + '</div><a class="nm-all" style="display:inline-block;margin:14px 0 0 0" href="/past-papers/">All past papers →</a>';
+      }).join("") + "</div>" + dpRow(here) + '<a class="nm-all" style="display:inline-block;margin:14px 0 0 0" href="/past-papers/">All past papers →</a>';
     }
     wire(li, link, panel, {
       onHover: function () { ensure().catch(function () {}); },

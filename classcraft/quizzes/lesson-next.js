@@ -186,7 +186,9 @@
     var hasVerify = (data.v || []).indexOf(me[0]) >= 0 && topicQ;
     if (hasVerify) row2 += '<a data-lnx="verify" href="../verify/verify-quiz.html?' + esc(topicQ) + '"><small>Prove it stuck</small>✅ Verify quiz</a>';
     html += '<div class="' + (hasVerify ? "lnx-row2" : "lnx-row") + '">' + row2 + "</div>";
-    if (papers) html += '<div class="lnx-row" style="margin-top:10px"><a data-lnx="papers" href="' + esc(papers) + '"><small>Real exam questions, with mark schemes</small>📝 Past paper questions on this topic</a></div>';
+    // IB lessons go to our own made-up practice questions (IB past papers can't be shared); everyone else to the boards' papers
+    if (papers) html += '<div class="lnx-row" style="margin-top:10px"><a data-lnx="papers" href="' + esc(papers) + '">' + (/^\/past-papers\/dp-practice-questions\//.test(papers)
+      ? "<small>Made-up practice questions, with mark schemes</small>📝 Exam-style questions on this topic" : "<small>Real exam questions, with mark schemes</small>📝 Past paper questions on this topic") + "</a></div>";
 
     // 3. the whole course
     var hub = "../../lessons/" + group + ".html";
@@ -282,7 +284,7 @@
     watchExits();
     var fin = document.querySelector(".screen.final");
     if (!fin || fin.querySelector(".lnx") || !ctx) return;
-    var pp = fetch("../../past-papers/lesson-links.json")
+    var pp = fetch(/-ibdp-/.test(group) ? "../../past-papers/dp-practice-questions/links.json" : "../../past-papers/lesson-links.json")
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { return (m && m[group] && m[group][ctx.topic]) || null; })
       .catch(function () { return null; });
