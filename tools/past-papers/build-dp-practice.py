@@ -15,8 +15,10 @@ Writes  past-papers/ib-practice-questions/<course>/index.html            by topi
 and adds the section to past-papers/index.html and past-papers/menu.json. build-past-papers.py calls add_to_hub()
 at the end of its own run, so rebuilding the past papers keeps the section.
 
-Names (Billy, 2 Jan 2027): pages, titles and addresses say "IB", because that is what students search for. The
-section went live that morning as past-papers/dp-practice-questions/; those addresses now forward here.
+Names (Billy, 2 Jan 2027): the questions are called "DP Chemistry practice questions"; "IB" only describes who they
+are for ("for IB students"), because the IB's rules (ibo.org/terms-and-conditions/copyright/) keep its name out of the
+titles of other people's materials but allow it in descriptive text. Search titles carry both, since students search
+for IB. Addresses say ib-; the first ones (past-papers/dp-practice-questions/) forward here.
 
 Search engines: course pages and every topic page are open and go in the sitemap (Billy, 2 Jan 2027). Mock papers
 stay out of search (MOCKS_INDEXED) so that students can meet them fresh.
@@ -32,7 +34,7 @@ OLD = "past-papers/dp-practice-questions"      # first address of the section, f
 SITE = "https://aistudymethod.com"
 ORDER = ["biology", "business-management", "chemistry", "english-a-language-and-literature", "english-b", "geography", "history", "maths-aa", "physics", "psychology"]
 MOCKS_INDEXED = False
-SHORT = {"maths-aa": "IB Maths AA", "english-a-language-and-literature": "IB English A Language and Literature"}   # for search titles
+SHORT = {"maths-aa": "DP Maths AA", "english-a-language-and-literature": "DP English A Language and Literature"}   # for search titles
 CSS_V = "20270102b"
 def esc(s): return html.escape(str(s), quote=True)
 def read(p): return open(os.path.join(ROOT, p), encoding="utf-8").read()
@@ -72,7 +74,7 @@ PAGE = """<!DOCTYPE html>
 <body>%(nav)s
 <main class="dp-wrap" data-course="%(course)s"%(data)s>
 %(body)s
-<p class="dp-foot">Independent practice by Velvet Study. Not past papers, and not written, checked or endorsed by the International Baccalaureate Organization. %(extra)s</p>
+<p class="dp-foot">Independent practice by Velvet Study. Not past papers, and not written, checked or endorsed by the International Baccalaureate Organization. International Baccalaureate, Baccalauréat International, Bachillerato Internacional and IB are registered trademarks owned by the International Baccalaureate Organization. %(extra)s</p>
 </main>
 <script src="/past-papers/dp-practice.js?v=%(v)s" defer></script>
 %(foot)s</body>
@@ -98,11 +100,14 @@ def page(path, course, title, desc, body, indexed, sh, data="", extra="", css=""
         canon=esc(f"{SITE}/{path}/"), robots="" if indexed else '<meta name="robots" content="noindex">\n', body=body, data=data, extra=extra))
 
 def crumb(*parts):
-    out = ['<a href="/past-papers/">Past Papers</a>', '<a href="/past-papers/#ib">IB practice questions</a>']
+    out = ['<a href="/past-papers/">Past Papers</a>', '<a href="/past-papers/#ib">DP practice questions</a>']
     for t, u in parts: out.append(f'<a href="{esc(u)}">{esc(t)}</a>' if u else esc(t))
     return '<div class="dp-crumb">' + " › ".join(out) + "</div>"
 
 LEVELBAR = '<div class="dp-level" role="group" aria-label="Level"><span>Level:</span><button type="button" data-lv="SL" aria-pressed="false">SL</button><button type="button" data-lv="HL" aria-pressed="true">HL</button></div>'
+
+def full(t):     # "S1.1 Particle model", but "IA skills", not "IA IA skills"
+    return f'{t["code"]} {t["name"]}' if t.get("code") and not t["name"].startswith(t["code"] + " ") else t["name"]
 
 def counts(t):
     its = [i for s in t["sections"] for i in s["items"]]
@@ -144,7 +149,7 @@ TOOLS = '<div class="dp-tools"><button type="button" data-do="all">Show all mark
 
 def build(path, sh):
     c = json.load(open(path, encoding="utf-8")); NOUN[0] = c.get("noun", "question"); css = c.get("css"); slug = c["slug"]
-    c["title"] = re.sub(r"^DP ", "IB ", c["title"]); short = SHORT.get(slug, c["title"]); top = (f"{short} practice {NOUN[0]}s", f"/{BASE}/{slug}/"); base = f"{BASE}/{slug}"; changed = 0
+    short = SHORT.get(slug, c["title"]); top = (f"{short} practice {NOUN[0]}s", f"/{BASE}/{slug}/"); base = f"{BASE}/{slug}"; changed = 0
     title = f'{c["title"]} practice questions'
     groups = []
     for t in c["topics"]:
@@ -174,35 +179,35 @@ def build(path, sh):
         mocks = f'<div data-view="mocks" hidden><p class="dp-note">Made-up papers in the style of the exam, for timed practice. The mark scheme is under each question, so keep it closed until you have finished.</p><div class="dp-mocks">{"".join(rows)}</div></div>'
     nall = sum(len(s["items"]) for t in c["topics"] for s in t["sections"])
     tabs = ('<div class="dp-tabs" role="group" aria-label="View"><button type="button" data-show="topics" aria-pressed="true">By topic</button><button type="button" data-show="mocks" aria-pressed="false">Mock papers</button></div>' if mocks else "")
-    body = (crumb((c["subject"], None)) + f'<div class="dp-head"><div>{BADGE}<h1>{esc(title)}</h1><p>{nq(nall)} by topic, with mark schemes · SL and HL · {esc(c["syllabus"])}</p></div>{tabs}</div>'
+    body = (crumb((c["subject"], None)) + f'<div class="dp-head"><div>{BADGE}<h1>{esc(title)}</h1><p>For IB Diploma students, SL and HL · {nq(nall)} by topic, with mark schemes · {esc(c["syllabus"].replace(", SL and HL", ""))}</p></div>{tabs}</div>'
             + '<p class="dp-what">These are made-up questions, written by Velvet Study to practise with. They are <b>not</b> past papers: IB past papers can’t be shared here.</p>'
             + (c.get("intro") or "") + f'<div data-view="topics">{LEVELBAR}<div class="dp-cols"><aside class="dp-side"><b>TOPICS</b>{"".join(side)}</aside><div class="dp-main">{"".join(main)}</div></div></div>{mocks}')
-    desc = f'{nall} original {c["title"]} practice {NOUN[0]}s for SL and HL, sorted by topic, each with a mark scheme{", plus " + str(len(c["mocks"])) + " mock papers" if c["mocks"] else ""}. Made-up questions from Velvet Study, not past papers.'
-    changed += page(base, slug, f"{top[0]} by topic | Velvet Study", desc, body, True, sh, trail=[top], extra=esc(c.get("credit", "")))
+    desc = f'{nall} original {c["title"]} practice {NOUN[0]}s for IB Diploma students, SL and HL, sorted by topic, each with a mark scheme{", plus " + str(len(c["mocks"])) + " mock papers" if c["mocks"] else ""}. Made-up questions from Velvet Study, not past papers.'
+    changed += page(base, slug, f"{top[0]} for IB students | Velvet Study", desc, body, True, sh, trail=[top], extra=esc(c.get("credit", "")))
     # ---- topic pages
     flat = c["topics"]
     for k, t in enumerate(flat):
-        (sn, sm), (hn, hm) = counts(t); tt = f'{t["code"]} {t["name"]}' if t.get("code") else t["name"]
+        (sn, sm), (hn, hm) = counts(t); tt = full(t)
         tp = tt + (f" {NOUN[0]}s" if tt.lower().endswith("practice") else f": practice {NOUN[0]}s")
         ls = t.get("lessons") or []
         learn = ('<div class="dp-learn"><span>New to this? Learn it first.</span>' + "".join(f'<a href="{esc(l["url"])}">{esc(l.get("label") or (l["level"] + " mini-lesson"))}</a>' for l in ls) + "</div>") if ls else ""
         mixed = len({i["level"] for s in t["sections"] for i in s["items"]}) > 1
         pv = flat[k - 1] if k else None; nx = flat[k + 1] if k + 1 < len(flat) else None
         nav = '<div role="navigation" class="dp-next" aria-label="Topics">' + (f'<a href="/{base}/{pv["slug"]}/">← {esc(pv["name"])}</a>' if pv else "<span></span>") + (f'<a href="/{base}/{nx["slug"]}/">{esc(nx["name"])} →</a>' if nx else "") + "</div>"
-        body = (crumb((c["subject"], f"/{base}/"), (tt, None)) + f'<div class="dp-head"><div>{BADGE}<h1>{esc(tt)}</h1><p>{esc(title)} · <span class="dp-c" data-sl="{esc(qm(sn, sm))}" data-hl="{esc(qm(hn, hm))}">{qm(hn, hm)}</span></p></div></div>'
+        body = (crumb((c["subject"], f"/{base}/"), (tt, None)) + f'<div class="dp-head"><div>{BADGE}<h1>{esc(tt)}</h1><p>{esc(title)} for IB Diploma students · <span class="dp-c" data-sl="{esc(qm(sn, sm))}" data-hl="{esc(qm(hn, hm))}">{qm(hn, hm)}</span></p></div></div>'
                 + learn + f'<div class="dp-bar">{LEVELBAR if mixed else ""}{TOOLS}</div>' + (t.get("intro") or "") + guide(t.get("guide"), t.get("guide_label", "How to mark longer answers")) + sections(t["sections"]) + nav)
-        desc = f'{nq(len([i for s in t["sections"] for i in s["items"]]))} on {t["name"]} for {c["title"]}, SL and HL, with mark schemes. Original practice questions from Velvet Study, not past papers.'
+        desc = f'{nq(len([i for s in t["sections"] for i in s["items"]]))} on {t["name"]} in {c["title"]}, for IB Diploma students, SL and HL, with mark schemes. Original practice questions from Velvet Study, not past papers.'
         if not sn: desc = desc.replace("SL and HL", "HL")
-        changed += page(f"{base}/{t['slug']}", slug, f"{short} {tp} | Velvet Study", desc, body, True, sh, trail=[top, (tt, f"/{base}/{t['slug']}/")], data=f' data-topic="{esc(t["slug"])}"', extra=esc(t.get("credit") or c.get("credit", "")), css=css)
+        changed += page(f"{base}/{t['slug']}", slug, f"{short} {tp} for IB students | Velvet Study", desc, body, True, sh, trail=[top, (tt, f"/{base}/{t['slug']}/")], data=f' data-topic="{esc(t["slug"])}"', extra=esc(t.get("credit") or c.get("credit", "")), css=css)
     # ---- mock papers
     for m in c["mocks"]:
         bits = [m.get("level_label") or m["level"], f'{m["minutes"]} min' if m.get("minutes") else "", f'{m["marks"]} marks' if m.get("marks") else ""]
         body = (crumb((c["subject"], f"/{base}/"), (f'{m["set"]}, {m["paper"]}', None)) + f'<div class="dp-head"><div>{BADGE.replace("Practice questions", "Made-up mock paper").replace("not past papers", "not a past paper")}<h1>{esc(c["title"])} {esc(m["set"][0].lower() + m["set"][1:] if m["set"].startswith("Mock") else m["set"])}: {esc(m["paper"])}</h1><p>{esc(" · ".join(b for b in bits if b))}</p></div></div>'
                 + (f'<p class="dp-what">{esc(m["instructions"])}</p>' if m.get("instructions") else "") + f'<div class="dp-bar">{TOOLS}</div>' + (m.get("intro") or "") + guide(m.get("guide")) + sections(m["sections"])
                 + f'<div role="navigation" class="dp-next" aria-label="Mock papers"><a href="/{base}/?view=mocks">← All {esc(c["title"])} mock papers</a></div>')
-        changed += page(f"{base}/mock-papers/{m['slug']}", slug, f'{short} {m["set"]} {m["paper"]} (made-up mock) | Velvet Study', f'A made-up {c["title"]} mock paper with mark scheme, for timed practice. Written by Velvet Study. Not a past paper.', body, MOCKS_INDEXED, sh, trail=[top, (f'{m["set"]}, {m["paper"]}', f"/{base}/mock-papers/{m['slug']}/")], data=f' data-topic="{esc(m["slug"])}"', extra=esc(c.get("credit", "")), css=css)
+        changed += page(f"{base}/mock-papers/{m['slug']}", slug, f'{short} {m["set"]} {m["paper"]} (made-up mock) | Velvet Study', f'A made-up {c["title"]} mock paper with mark scheme, for IB Diploma students to practise against the clock. Written by Velvet Study. Not a past paper.', body, MOCKS_INDEXED, sh, trail=[top, (f'{m["set"]}, {m["paper"]}', f"/{base}/mock-papers/{m['slug']}/")], data=f' data-topic="{esc(m["slug"])}"', extra=esc(c.get("credit", "")), css=css)
     info = dict(slug=slug, subject=c["subject"], title=c["title"], url=f"/{base}/", questions=nall, noun=NOUN[0], mocks=len(c["mocks"]), sets=len({m["set"] for m in c["mocks"]}), syllabus=c["syllabus"],
-                topics=[[g, [[f'{t["code"]} {t["name"]}' if t.get("code") else t["name"], t["slug"] + "/", sum(len(s["items"]) for s in t["sections"])] for t in ts]] for g, ts in groups])
+                topics=[[g, [[full(t), t["slug"] + "/", sum(len(s["items"]) for s in t["sections"])] for t in ts]] for g, ts in groups])
     links = {}
     for t in flat:
         for l in t.get("lessons") or []:
@@ -228,16 +233,18 @@ def add_to_hub():
     sec = ('<!-- IB-START --><section class="ph-level" id="ib"><span id="dp"></span><style>.ph-level{scroll-margin-top:90px}.ph-dpbox{background:#efe1ff;border:2px solid var(--ink);border-radius:22px;padding:20px}'
            '.ph-dpbox p{margin:0 0 14px;font-size:16px;line-height:1.5;max-width:760px}.ph-tag{display:inline-block;background:#6a30b8;color:#fff;font-family:var(--fd);font-weight:600;font-size:14px;border-radius:999px;padding:4px 14px;margin:0 0 10px}'
            '.ph-jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.ph-jump a{font-family:var(--fd);font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border:2px solid var(--ink);border-radius:12px;padding:6px 16px;background:#fff}.ph-jump a:hover{background:#fff1c2}.ph-jump a.dp{background:#efe1ff}</style>'
-           '<h2>IB Diploma (DP)</h2><div class="ph-dpbox"><span class="ph-tag">Practice questions · not past papers</span>'
-           '<p>IB past papers can’t be shared here, so these are made-up questions, written by Velvet Study, with mark schemes. Sorted by topic, for SL and HL.</p>'
-           f'<div class="ph-grid">{cards}</div></div></section><!-- IB-END -->\n')
+           '<h2>DP (IB Diploma)</h2><div class="ph-dpbox"><span class="ph-tag">Practice questions · not past papers</span>'
+           '<p>IB past papers can’t be shared here, so these are made-up DP practice questions for IB Diploma students, written by Velvet Study, with mark schemes. Sorted by topic, for SL and HL.</p>'
+           f'<div class="ph-grid">{cards}</div>'
+           '<p style="font-size:13.5px;margin:14px 0 0">Written independently by Velvet Study and not endorsed by the International Baccalaureate Organization, which owns the registered trademark IB.</p></div></section><!-- IB-END -->\n')
     hub = hub.replace('<section class="ph-level"><h2>GCSE</h2>', '<section class="ph-level" id="gcse"><h2>GCSE</h2>').replace('<section class="ph-level"><h2>A-level</h2>', '<section class="ph-level" id="a-level"><h2>A-level</h2>')
     i = hub.index('<section class="ph-level" id="gcse">')
-    hub = hub[:i] + '<div role="navigation" class="ph-jump" aria-label="Level"><a href="#gcse">GCSE</a><a href="#a-level">A-level</a><a class="dp" href="#ib">IB practice questions</a></div>\n' + hub[i:]
+    hub = hub[:i] + '<div role="navigation" class="ph-jump" aria-label="Level"><a href="#gcse">GCSE</a><a href="#a-level">A-level</a><a class="dp" href="#ib">DP practice questions</a></div>\n' + hub[i:]
     j = hub.index('<p class="ph-note">'); hub = hub[:j] + sec + hub[j:]
-    hub = hub.replace("<title>GCSE and A-level past papers by topic |", "<title>GCSE and A-level past papers and IB practice questions by topic |")
-    hub = hub.replace('content="GCSE and A-level past papers by topic"', 'content="GCSE and A-level past papers and IB practice questions by topic"')
-    hub = hub.replace("with links to the official question papers and mark schemes.\">", "with links to the official question papers and mark schemes. Plus original IB Diploma practice questions.\">")
+    name = "GCSE and A-level past papers by topic, and DP practice questions for IB students"
+    hub = re.sub(r"<title>[^<]*</title>", f"<title>{name} | Velvet Study</title>", hub, count=1)
+    hub = re.sub(r'(<meta property="og:title" content=")[^"]*', lambda m: m[1] + name, hub, count=1)
+    hub = re.sub(r'(<meta name="description" content="[^"]*?mark schemes\.)[^"]*', r"\1 Plus original DP practice questions for IB Diploma students.", hub, count=1)
     hub = hub.replace('<p class="ph-note">Every link opens', '<p class="ph-note">Every GCSE and A-level link opens')
     put("past-papers/index.html", hub)
     menu = [m for m in json.loads(read("past-papers/menu.json")) if m.get("l") not in ("DP", "IB")]

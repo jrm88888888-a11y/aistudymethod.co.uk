@@ -20,7 +20,7 @@
    Plausible: "Nav menu: open" {view}, "Nav menu: open lesson" {course, topic, view}.
    Past Papers (Dec 2026): adds a "Past Papers" item after Mini-lessons on every page with the header (pages
    built by tools/past-papers/build-past-papers.py already have it). It works like the Mini-lessons panel
-   (since 2 Jan 2027): level (GCSE, A-Level, IB) → subject → exam board → topics, each opening that topic on the
+   (since 2 Jan 2027): level (GCSE, A-Level, DP) → subject → exam board → topics, each opening that topic on the
    course page. On a mini-lesson or past papers page it starts on that course. Data: /past-papers/menu.json and
    menu-topics.json, fetched only when the menu is first used. The choice is kept in localStorage "nm-papers".
    Plausible: "Papers menu: open" {view}, "Papers menu: open course" {course, topic, view}.
@@ -649,7 +649,7 @@
      "past papers". Data: /past-papers/menu.json (courses) and menu-topics.json (each course's topics), both written by
      tools/past-papers/build-dp-practice.py add_to_hub(). To add a level, give its courses a new "l" in menu.json and
      list it here. ---- */
-  var PP_LEVELS = [["GCSE", "GCSE"], ["A-level", "A-Level"], ["IB", "IB"]];
+  var PP_LEVELS = [["GCSE", "GCSE"], ["A-level", "A-Level"], ["IB", "DP (IB)"]];
   var PP_BOARDS = ["AQA", "Edexcel", "OCR", "CCEA", "IB"];
   function initPapers() {
     var link = findLink(/^\/past-papers\/(index\.html)?$/);
@@ -749,7 +749,7 @@
       var ib = st.level === "IB", bs = st.subject ? boards(st.level, st.subject) : [];
       if (!bs.length) { elCourse.innerHTML = '<p class="nm-hint">Point at a subject to see its ' + (ib ? "practice questions" : "past paper questions") + " by topic.</p>"; return; }
       var c = bs.filter(function (x) { return x.u === st.boards[st.level + "/" + st.subject]; })[0] || bs[0];
-      var name = ib ? "IB " + c.sub : c.b + " " + levelName(c.l) + " " + c.s, key = c.u.split("/").filter(Boolean).slice(1).join("-");
+      var name = ib ? "DP " + c.sub : c.b + " " + levelName(c.l) + " " + c.s, key = c.u.split("/").filter(Boolean).slice(1).join("-");
       function a(t) {
         var h = c.u + (/\/$/.test(t[1]) ? t[1] : "#" + t[1]);
         return '<li><a class="nm-l" href="' + esc(h) + '"' + (h === location.pathname ? ' aria-current="page"' : "") + ' data-k="' + esc(key) + '" data-t="' + esc(t[1].replace("/", "")) +
@@ -758,7 +758,7 @@
       var ts = topics[c.u] || [], deep = ts.some(function (t) { return t[3]; });
       elCourse.innerHTML = '<div class="nm-head"><h3>' + esc(name) + '</h3><span class="nm-meta">' + qs(c.q) +
         (ib ? " practice questions by topic" + (c.p ? " · " + c.p + " mock papers" : "") : " questions by topic, from " + c.p + " official papers") + "</span></div>" +
-        (ib ? '<span class="nm-made">Made-up practice questions, not past papers</span>' : "") +
+        (ib ? '<span class="nm-made">Made-up practice questions for IB students, not past papers</span>' : "") +
         (bs.length > 1 ? '<div class="nm-boards" aria-label="Exam board">' + bs.map(function (x) {
           return '<button type="button" class="nm-bd" data-b="' + esc(x.u) + '" aria-pressed="' + (x === c) + '">' + esc(x.bd) + "<small>" + esc(x.spec.split(" ")[0]) + "</small></button>";
         }).join("") + "</div>" : "") +
